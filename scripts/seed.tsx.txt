@@ -1,0 +1,9 @@
+import {defineFacet,PI_WORKSPACE} from "@earendil-works/pi-roam/v1"
+import {useWorkspace,useAction} from "@earendil-works/pi-roam/v1/web"
+import {CodingRailSections} from "@earendil-works/pi-roam/v1/web/coding"
+import {FauxModelProvider,fauxPlugin} from "./contract.ts"
+export default defineFacet((_host,self)=>self.contribute(CodingRailSections,[{slot:"header",part:fauxPlugin.id("seed"),order:90,component:Seed}]))
+function Seed(){
+const h=useWorkspace(PI_WORKSPACE,[]),held=h.kind==="ready"?h.held:undefined,a=useAction(held),make=held?.can.make
+return make?<button onClick={()=>a.run(async ctx=>{await make.makeThing({kind:FauxModelProvider.name,name:"Lab",input:{script:["I propose two threads for the release.\nTASK: Check release notes\nTASK: Review onboarding","I received your follow-up."]}},ctx)})}>Seed provider {a.error}</button>:null
+}
