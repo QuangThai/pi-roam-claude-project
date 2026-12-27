@@ -1,0 +1,20 @@
+{
+  "linter": {
+    "rules": {
+      "a11y": {
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": {
+            "inputComponents": [
+              "PreferenceSwitch",
+              "TaskCheckbox",
+              "Input",
+              "TextArea",
+              "Search"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
