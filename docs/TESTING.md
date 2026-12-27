@@ -47,7 +47,17 @@ For an existing secondary lab, set the same environment variables, install the c
 | `npm run test:background` | Closed tabs, consent and messages |
 | `npm run test:session-drafts` | Independent conversation drafts |
 
-Set `PROJECT_FOLDER_E2E=1` for repository checks in the main suite. Set `PROJECT_RESTART=1` only for an isolated coordinator or workflow run. The test restarts the lab. The separate `coordinator.mjs recovery` case requires the disposable package lab on port 8918 with `PROJECT_FRESH=1` and its own seeded provider.
+Set `PROJECT_FOLDER_E2E=1` for repository checks in the main suite. Set `PROJECT_RESTART=1` only for an isolated coordinator or workflow run. The test restarts the lab. Use a separate disposable lab on port 8918 with `PROJECT_FRESH=1` and its own seeded provider for restart tests. Both commands stop and restart that lab. The first checks that a queued task retains its original instructions. The second keeps a tab open and verifies that a pending proposal still requires approval and creates exactly two threads.
+
+```powershell
+$env:PROJECT_FRESH = "1"
+try {
+    npm run test:coordinator -- recovery
+    npm run test:coordinator -- reconnect
+} finally {
+    Remove-Item Env:PROJECT_FRESH
+}
+```
 
 Choose individual scenarios by passing their names after `--`, for example `npm run test:library -- preferences draft` or `npm run test:controls -- forms`. The optional `sources` scenario in the library suite tests local file and folder selection. Use `npm run test:github` only with GitHub CLI access. It creates a disposable Git checkout and reads a public pull request.
 

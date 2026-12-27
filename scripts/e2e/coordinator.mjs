@@ -238,4 +238,55 @@ async function recovery() {
 		);
 	});
 }
-if (import.meta.main) await suite({ delegation, recovery }, ["delegation"]);
+
+async function reconnect() {
+	assert.equal(port, "8918", "Restart only the disposable lab");
+	await run(async (p) => {
+		const click = (name) =>
+			p.getByRole("button", { name, exact: true }).first().click();
+		const rows = p.locator(".qp-item");
+		const approve = p.getByRole("button", {
+			name: "Approve and start",
+			exact: true,
+		});
+		await click("New Coordinator project");
+		await click("New project");
+		await p.getByLabel("Project name").fill(`Reconnect ${Date.now()}`);
+		await click("Create project");
+		await click("Start coordinator");
+		const box = p.locator(".qp-main [role=textbox]").first();
+		await box.fill("Delegate two Cedar checks in parallel.");
+		await box.press("Enter");
+		await approve.waitFor({ timeout: 30000 });
+		const url = p.url();
+		const restart = (action) =>
+			execFileSync(process.execPath, ["scripts/e2e/lab.mjs", action], {
+				timeout: 60000,
+			});
+		restart("stop");
+		try {
+			await p.waitForTimeout(4000);
+		} finally {
+			restart("start");
+		}
+		await approve.waitFor({ timeout: 45000 });
+		assert.equal(p.url(), url);
+		assert.equal(await rows.count(), 0);
+		await approve.click({ timeout: 45000 });
+		await p
+			.locator(".qp-main")
+			.getByText("Consolidated Harbor evidence received.", { exact: true })
+			.first()
+			.waitFor({ timeout: 60000 });
+		assert.equal(await rows.count(), 2);
+		await p.reload();
+		await rows.nth(1).waitFor();
+		assert.equal(await rows.count(), 2);
+		assert.equal(await approve.count(), 0);
+		console.log(
+			"PASS open tab reconnected, preserved approval and dispatched exactly two threads",
+		);
+	});
+}
+if (import.meta.main)
+	await suite({ delegation, recovery, reconnect }, ["delegation"]);

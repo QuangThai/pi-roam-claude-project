@@ -26,6 +26,8 @@ From the repository root, run `npm ci`, `npm run check`, `npm run lint` and `npm
 
 `src/ui/conversation.tsx` handles session frames and scroll restoration. Inline approvals require the current owner, answer timestamp and rendered steps to match. Threads provides a fallback when the inline control is unavailable. The native transcript retains the original response. Saving a draft does not start work.
 
+`src/ui/threads/overview.ts` derives thread activity and counts from the current board and workspace snapshots. `src/ui/threads/list.ts` provides a shared display and keyboard order. The library reads each project's timestamps before sorting.
+
 The sidebar uses `src/ui/rail.tsx`. The library and navigation events live in `src/ui/library/`. The library modal stays mounted at page level because responsive layouts can unmount the sidebar. Keep the icon registry append-only because stored selections use numeric indices.
 
 ## Request handling
@@ -46,6 +48,8 @@ The server checks editor access to the board and separately verifies access to e
 ## Background work
 
 `src/server/background.ts` runs independently of open views. It processes registered projects under the user's authenticated identity. The queue records ownership, approval, input, revision and request IDs. Reconciliation uses these identifiers to resume work after restart. Review and resolution are independent of native session activity.
+
+The browser checks status, inbox and workflow progress with `src/ui/poll.ts`. A read must settle before the next check. Hidden tabs skip periodic reads and refresh when visible again. Failed reads and initial background registration use bounded retries. User commands are never replayed by this helper. The server continues independently, checks the original sign-in on each pass and backs off for up to 15 seconds after a failed pass.
 
 Eligible numbered lists become proposals for review. Only an unambiguous destination can receive a follow-up. Cross-project workflows may depend on earlier steps. The server rechecks permissions before execution. Summaries quote worker reports as untrusted data and cannot trigger a fresh proposal through the normal parser.
 
