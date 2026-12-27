@@ -37,7 +37,7 @@
     "package": "npm pack --ignore-scripts",
     "test:integration": "node --import @earendil-works/pi-roam/v1/testing/register --test test/server.test.ts",
     "test:e2e": "node scripts/e2e/projects.mjs",
-    "test:visual": "node scripts/e2e/layout.mjs",
+    "test:visual": "npm run test:layout --",
     "test:coordinator": "node scripts/e2e/coordinator.mjs",
     "test:worktrees": "node scripts/e2e/worktrees.mjs",
     "test:github": "node scripts/e2e/github.mjs",
