@@ -1,0 +1,121 @@
+# Changelog
+
+## [0.16.0]
+
+- Review coordinator tasks in conversation, including plain lists explicitly requested for delegation. Keep inferred requests under confirmation. Show the selected destination for follow-ups, reuse owned threads and return reports through the existing runner.
+
+## [0.15.1]
+
+- Extract native conversation handling and simplify thread search styling. Keep long worker titles accessible and distinguish draft and start actions.
+
+## [0.15.0]
+
+- Show a single active session and keep the thread list available on desktop. Return to the coordinator without mixing drafts.
+- Review suggested tasks as a list. Save drafts separately from starting work. Show the original response on demand for exact task and routing suggestions.
+- Put saved outputs in Context and keep the thread artifact shortcut. Open repository browsing on demand. Move workflow setup inside Project messages.
+- Use a single memory editor and a single working-folder picker after setup. Keep permissions independent. Collapse automation tuning under Advanced.
+- Preserve existing data and historical transcripts. Remove revision labels from new assignments and put checklist guidance in new worker instructions.
+
+## [0.14.1]
+
+- Plan in the main conversation. Review a proposal directly under its answer. Open messages and workflows from Project actions.
+- Preserve project drafts and attachments across sidebar and viewport changes. Improve desktop navigation, project cards, tab overflow, keyboard menus, artifact names and icon sizing.
+- Align source suggestions and repository controls in Context and Project messages.
+
+## [0.14.0]
+
+- Adopt Pi Roam menus for project actions, library sorting and item actions, new tabs, thread view options, and context commands. Use popovers for thread controls, reports and folder actions.
+- Move Projects and Settings to Elanor Modal. Remove the folder picker's document-wide observer and timeout. Preserve drafts when a nested picker closes.
+- Use Elanor tabs, switches, checkboxes, search, text fields, action buttons, tooltips and a storage meter. Keep the thread list and repository results as composite rows.
+- No changes to the storage format, permissions or background runner.
+
+
+## [0.13.0]
+
+- Draft, review and approve workflows across projects. Each destination must opt in separately.
+- Run independent tasks or pass a bounded report to a dependent task. Track worker provenance and deliver reports to the source coordinator in the background.
+- Recheck access before dispatch and report collection. Save selected reports to memory explicitly.
+
+
+## [0.12.0]
+
+- Keep native model and reasoning menus accessible in project settings. Edit and export project memory, retain schedule drafts across tabs, and show the last scheduled thread.
+
+## [0.12.0]
+
+- Link a GitHub pull request to a thread by URL, number or branch.
+- Review per-file or combined patches in the coordinator with revision checks before dispatch.
+- Monitor CI in the background, show review and merge-queue state, and distinguish stale data from successful checks.
+
+## [0.11.0]
+
+- Add a searchable icon and color picker, optional working folder at creation, pinned project ordering, file counts, file information and upload retries.
+
+## [0.11.0]
+
+- Add opt-in Git worktrees and parallel worker sessions with stable per-thread branches, owner, base commit and folder checks.
+- Review tracked changes and see overlap, conflict and incomplete-comparison warnings. Retain all local changes through archive and restore.
+- Prevent duplicate delivery attempts while Git verifies a reserved assignment.
+
+## [0.10.0]
+
+- Add a project actions menu, icon and color picker, creation attachments, file filters, folders, thread links and individual overview preferences.
+- Preserve existing icons, project settings, library entries and run history while extending instruction capacity.
+- Add per-editor coordination preferences, dependency-aware batches, named follow-ups, scoped stop confirmation and one optional retry.
+- Collect worker evidence and return a consolidated report through the native coordinator, including after a local server restart.
+- Review memory and schedule suggestions, inspect related notes and optionally attach a bounded working-folder overview.
+
+## [0.9.0]
+
+- Open Projects as a full page and review usage by conversation.
+- Manage project memory, schedules, files, report exports and HTTPS links from the project panel.
+
+## [0.8.0]
+
+- Continue coordinator reads and collect project replies in the Pi Roam server while the page is closed.
+
+## [0.7.0]
+
+- Ask a coordinator to inspect another project or propose a thread action in chat. Confirm thread changes with a second message.
+
+## [0.6.0]
+
+- Browse linked repositories and ask about file excerpts. Manage remote workers with separate opt-in controls for rename, stop, archive and restore.
+
+## [0.5.0]
+
+- Review messages, exchange replies, hand off proposals and import authorized context between project coordinators.
+
+## [0.4.0]
+
+- Choose a working folder once for new coordinator and worker sessions. Shared assignments run one at a time. Existing sessions keep their original locations.
+
+## [0.3.2]
+
+- Respect the nearest Pi Roam model default for the coordinator, workers and settings unless the project specifies its own model.
+
+## [0.3.1]
+
+- Link authorized sibling Coding projects in Context without transferring file permissions.
+- Save structured review evidence, open the source session and reject stale reports if the worker answers again.
+
+## [0.3.0]
+
+- Provision private sessions on the server under the authenticated editor and install per-session role instructions and an isolated messaging network.
+- Save the approved inputs and context revision with each attempt. Send queued work after restart when the approving editor frees a slot.
+- Verify machine, folder, parent, permissions and activity before dispatch. Older unverified worker links remain readable but cannot be used for new plugin sends.
+- Added suggested follow-ups with destination review, live status groups, project activity counters, settings conflict detection and reversible board archive.
+
+## [0.2.0]
+
+Native coordinator preview
+
+- Added Coding sidebar navigation, a project picker, local pins and dedicated native sessions.
+- Added editable batch proposals, scratch worker dispatch, concurrent reservations, stop, retry and review.
+- Added project defaults, notes, linked Markdown documents, model selection and report handoff.
+- Preserved the original thread schema. Existing manual threads only execute after explicit action.
+- Verified Windows Chrome journeys in three isolated Pi Roam labs. See docs/E2E-REPORT.md.
+
+## [0.1.0]
+
+- Manual Project board and separate offline design prototype.
