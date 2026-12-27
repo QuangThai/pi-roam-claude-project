@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1]
+
+- Keep threads from different years in separate date groups.
+- Defer file previews and artifact downloads until expanded. Send large batches in separate uploads during project creation.
+- Reduce project library updates and background checks for idle projects. Keep active schedules, watched pull requests and pending work on their normal cadence.
+- Skip missed calendar periods without walking every day.
+
 ## [0.16.0]
 
 - Review coordinator tasks in conversation, including plain lists explicitly requested for delegation. Keep inferred requests under confirmation. Show the selected destination for follow-ups, reuse owned threads and return reports through the existing runner.

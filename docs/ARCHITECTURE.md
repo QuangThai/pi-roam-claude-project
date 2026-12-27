@@ -53,6 +53,12 @@ The browser checks status, inbox and workflow progress with `src/ui/poll.ts`. A 
 
 Eligible numbered lists become proposals for review. Only an unambiguous destination can receive a follow-up. Cross-project workflows may depend on earlier steps. The server rechecks permissions before execution. Summaries quote worker reports as untrusted data and cannot trigger a fresh proposal through the normal parser.
 
+A quiet registration can skip background passes for 5.4 seconds. Opening the project or checking its status clears that delay. Running workflows, active schedules, watched pull requests, pending approvals and waiting messages keep their normal cadence.
+
+## Files and artifacts
+
+The browser builds previews and download links only while the corresponding disclosure is open. Large creation batches are validated before project creation and uploaded one file at a time with the editor's own permissions. If a transfer fails, the project and confirmed files remain available. Check Context before adding missing files.
+
 ## Repository access
 
 A linked folder is a location snapshot. Existing sessions keep their original location. Optional Git worktrees start at the committed revision. `worktrees.ts` prepares and compares checkouts. `github.ts` reads pull request metadata and patches. The server rechecks base and head before sending patch content.

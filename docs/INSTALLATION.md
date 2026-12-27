@@ -1,6 +1,6 @@
 # Installation on Windows
 
-Use Node 26.15.1 or compatible newer Node with Pi Roam 1.11.0. The original 0.16.0 archive predates the source reorganization. Its SHA-256 is EF12A065A5924599F64297B01C909C74A212E588913C5577B14BA32AFD7470EA.
+Use Node 26.15.1 or compatible newer Node with Pi Roam 1.11.0.
 
 For a new source checkout, use the [quick start](../README.md). To build a local archive, run `npm pack --ignore-scripts --pack-destination dist` after creating the dist directory. Keep the entire src directory when copying a package.
 
@@ -14,9 +14,9 @@ For source checkout verification in a new local lab, these PowerShell commands t
 
 ```powershell
 $env:PROJECT_FRESH = "1"
-New-Item -ItemType Directory -Force .review/final160
-tar -xf dist/pi-roam-project-0.16.0.tgz -C .review/final160
-node scripts/e2e/lab.mjs project .review/final160/package
+New-Item -ItemType Directory -Force .review/final161
+tar -xf dist/pi-roam-project-0.16.1.tgz -C .review/final161
+node scripts/e2e/lab.mjs project .review/final161/package
 node scripts/e2e/lab.mjs start
 ```
 
