@@ -12,6 +12,8 @@ npm test
 npm run test:page
 ```
 
+GitHub Actions runs these checks on pushes to main and on pull requests. It also checks package contents with a dry run. Browser and live provider checks run separately.
+
 The check command runs TypeScript and the Pi Roam plugin checker. On Windows the checker uses a temporary junction. The page test uses SDK stand-ins. Use the browser tests to verify the installed plugin.
 
 ## Isolated browser tests on Windows
@@ -47,11 +49,12 @@ For an existing secondary lab, set the same environment variables, install the c
 | `npm run test:background` | Closed tabs, consent and messages |
 | `npm run test:session-drafts` | Independent conversation drafts |
 
-Set `PROJECT_FOLDER_E2E=1` for repository checks in the main suite. Set `PROJECT_RESTART=1` only for an isolated coordinator or workflow run. The test restarts the lab. Use a separate disposable lab on port 8918 with `PROJECT_FRESH=1` and its own seeded provider for restart tests. Both commands stop and restart that lab. The first checks that a queued task retains its original instructions. The second keeps a tab open and verifies that a pending proposal still requires approval and creates exactly two threads.
+Set `PROJECT_FOLDER_E2E=1` for repository checks in the main suite. Set `PROJECT_RESTART=1` only for an isolated coordinator or workflow run. The test restarts the lab. Use a separate disposable lab on port 8918 with `PROJECT_FRESH=1` and its own seeded provider for restart tests. The large batch case verifies all 32 attachments after reload and checks the downloaded bytes. Both coordinator commands stop and restart that lab. The first checks that a queued task retains its original instructions. The second keeps a tab open and verifies that a pending proposal still requires approval and creates exactly two threads.
 
 ```powershell
 $env:PROJECT_FRESH = "1"
 try {
+    npm run test:library -- largeBatch
     npm run test:coordinator -- recovery
     npm run test:coordinator -- reconnect
 } finally {
