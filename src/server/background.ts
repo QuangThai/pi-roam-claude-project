@@ -107,6 +107,8 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 
 		const busy = new Map<string, { current: boolean }>();
 		const progress = new Map<string, string>();
+		// Only quiet, unattended boards may skip passes. A foreground status check wakes them.
+		const resting = new Map<string, number>();
 		const backoff = new Map<string, { until: number; delay: number }>();
 		const persist = async (job: Registration, ctx: Context) => {
 			const key = keyOf(job.key);
@@ -179,7 +181,8 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 						info.parent !== workspace
 					)
 						return;
-					const watched = (await until(write.pulls, () => true, ctx)).find(
+					const pulls = await until(write.pulls, () => true, ctx);
+					const watched = pulls.find(
 						(p) => p.owner === person && p.watch && p.next <= Date.now(),
 					);
 					if (watched && !cancel.current) {
@@ -639,18 +642,33 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 						return;
 					if (stamp <= job.stamp || summary?.main !== ROOT_MAIN) {
 						if (summary?.main !== ROOT_MAIN) return;
+						let running = false;
 						if (!job.flow && !job.state.pending) {
 							for (const flow of await write.workflowList({}, ctx)) {
 								if (cancel.current) return;
-								if (flow.state === "Running")
-									await write.workflowAction(
-										{ op: "Advance", id: flow.id },
-										ctx,
-									);
+								if (flow.state !== "Running") continue;
+								running = true;
+								await write.workflowAction({ op: "Advance", id: flow.id }, ctx);
 							}
 						}
 						const mail = await write.inbox({}, ctx);
-						for (const row of mail.filter((m) => m.status === "Waiting")) {
+						const waiting = mail.filter((m) => m.status === "Waiting");
+						if (
+							!cancel.current &&
+							!tasks.length &&
+							!job.flow &&
+							!job.state.pending &&
+							!running &&
+							!waiting.length &&
+							!schedules.some(
+								(t) =>
+									t.owner === person && !t.paused && (t.active || t.plan.next),
+							) &&
+							!pulls.some((p) => p.owner === person && p.watch)
+						) {
+							resting.set(key, Date.now() + 5400);
+						}
+						for (const row of waiting) {
 							if (cancel.current) return;
 							try {
 								await write.collect(
@@ -1079,9 +1097,11 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 					if (
 						!job.state.enabled ||
 						busy.has(key) ||
+						(resting.get(key) ?? 0) > Date.now() ||
 						(backoff.get(key)?.until ?? 0) > Date.now()
 					)
 						continue;
+					resting.delete(key);
 					const flag = { current: false };
 					busy.set(key, flag);
 					void processJob(job, ctx, flag)
@@ -1108,6 +1128,7 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 		return {
 			control: async ({ key, command, stamp }, ctx) => {
 				const id = keyOf(key);
+				resting.delete(id);
 				let job = (await until(data, () => true, ctx)).jobs.find((j) =>
 					sameProject(j.key, key),
 				);
