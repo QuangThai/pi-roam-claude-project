@@ -727,8 +727,8 @@ export function Files({
 	const [directory, enter] = useState(""),
 		[newName, rename] = useState("");
 	const picker = useRef<HTMLInputElement>(null);
-	const matches = (s: string) =>
-		s.toLowerCase().includes(query.trim().toLowerCase());
+	const needle = query.trim().toLowerCase();
+	const matches = (s: string) => s.toLowerCase().includes(needle);
 	const scoped = files.filter(
 		(f) => !directory || f.path.startsWith(`${directory}/`),
 	);
@@ -756,8 +756,9 @@ export function Files({
 				(sort === "Name" ? a.path.localeCompare(b.path) : b.at - a.at),
 		);
 	const used = files.reduce((sum, f) => sum + f.content.length, 0);
-	const reportTitle = (id: string) =>
-		threads.find((t) => t.id === id)?.title || "Worker report";
+	const titles = new Map(threads.map((t) => [t.id, t.title]));
+	const savedFiles = new Set(files.map((f) => f.id));
+	const reportTitle = (id: string) => titles.get(id) || "Worker report";
 	const reports =
 		(type === "All types" || type === "Artifacts") && !directory
 			? runs
@@ -1197,83 +1198,73 @@ export function Files({
 			{reports.length > 0 && <h3>Artifacts · {reports.length}</h3>}
 
 			{reports.map((r) => {
-				const title =
-					threads.find((t) => t.id === r.id)?.title || "Worker report";
+				const title = reportTitle(r.id);
 				return (
-					matches(`${title} ${r.report}`) && (
-						<details key={r.request}>
-							<summary>{title}</summary>
-							<small>
-								{r.state} · {r.proof.checks}
-							</small>
-							<pre>{r.report}</pre>
-							<a
-								download="report.md"
-								href={
-									"data:text/plain;charset=utf-8," +
-									encodeURIComponent(r.report)
+					<details key={r.request}>
+						<summary>{title}</summary>
+						<small>
+							{r.state} · {r.proof.checks}
+						</small>
+						<pre>{r.report}</pre>
+						<a
+							download="report.md"
+							href={`data:text/plain;charset=utf-8,${encodeURIComponent(r.report)}`}
+						>
+							Download
+						</a>{" "}
+						{write && (
+							<Button
+								hierarchy="secondary"
+								density="compact"
+								type="button"
+								disabled={act.pending || savedFiles.has(r.request)}
+								onClick={() =>
+									act.run((ctx) =>
+										write.editLibrary(
+											{
+												op: "Upload",
+												id: r.request,
+												file: {
+													id: r.request,
+													path: `Artifacts/${r.request}.md`,
+													kind: "Artifact",
+													mime: "text/markdown",
+													content: r.report,
+													pinned: false,
+													at: Date.now(),
+												},
+											},
+											ctx,
+										),
+									)
 								}
 							>
-								Download
-							</a>{" "}
-							{write && (
-								<Button
-									hierarchy="secondary"
-									density="compact"
-									type="button"
-									disabled={
-										act.pending || files.some((f) => f.id === r.request)
-									}
-									onClick={() =>
-										act.run((ctx) =>
-											write.editLibrary(
-												{
-													op: "Upload",
-													id: r.request,
-													file: {
-														id: r.request,
-														path: `Artifacts/${r.request}.md`,
-														kind: "Artifact",
-														mime: "text/markdown",
-														content: r.report,
-														pinned: false,
-														at: Date.now(),
-													},
-												},
-												ctx,
-											),
-										)
-									}
-								>
-									{files.some((f) => f.id === r.request)
-										? "Saved to files"
-										: "Save to files"}
-								</Button>
-							)}
-							{write && (
-								<Button
-									hierarchy="secondary"
-									density="compact"
-									type="button"
-									onClick={() =>
-										act.run((ctx) =>
-											write.editLibrary(
-												{
-													op: "Remember",
-													text: r.report.slice(0, 3000),
-													source: title,
-													id: uid(),
-												},
-												ctx,
-											),
-										)
-									}
-								>
-									Save to memory
-								</Button>
-							)}
-						</details>
-					)
+								{savedFiles.has(r.request) ? "Saved to files" : "Save to files"}
+							</Button>
+						)}
+						{write && (
+							<Button
+								hierarchy="secondary"
+								density="compact"
+								type="button"
+								onClick={() =>
+									act.run((ctx) =>
+										write.editLibrary(
+											{
+												op: "Remember",
+												text: r.report.slice(0, 3000),
+												source: title,
+												id: uid(),
+											},
+											ctx,
+										),
+									)
+								}
+							>
+								Save to memory
+							</Button>
+						)}
+					</details>
 				);
 			})}
 			<div className="qp-file-total">

@@ -184,7 +184,9 @@ export function Materials({
 		all.kind === "ready"
 			? all.rows.filter((row) => row.kind === DocumentKind.name)
 			: [];
-	const refs = held.data.references;
+	const referenceStates = new Map(
+		held.data.references.map((r) => [r.thing, r.state]),
+	);
 	const [sort, order] = useState("Date modified"),
 		[type, filter] = useState("All types"),
 		filterMenu = usePopup();
@@ -460,8 +462,8 @@ export function Materials({
 				["Pinned", "Linked", "Available in workspace"].map((group) => {
 					const files = filtered.filter(
 						(d) =>
-							(refs.find((r) => r.thing === d.thing)?.state ??
-								"Available in workspace") === group,
+							(referenceStates.get(d.thing) ?? "Available in workspace") ===
+							group,
 					);
 					return (
 						<details

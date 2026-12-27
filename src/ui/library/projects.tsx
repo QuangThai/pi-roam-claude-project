@@ -65,6 +65,15 @@ import {
 	openLibrary,
 } from "./navigation.ts";
 
+const monthDay = new Intl.DateTimeFormat("en", {
+	month: "short",
+	day: "numeric",
+});
+const fullDate = new Intl.DateTimeFormat("en", {
+	month: "short",
+	day: "numeric",
+	year: "numeric",
+});
 // Older projects only have a local creation record on the device that made them.
 // The host uses UUIDv7 for new thing IDs. Other ID formats carry no date.
 function createdTime(thing: string, recorded: string | null) {
@@ -175,13 +184,14 @@ function ChooseReport({
 			</small>
 		);
 	const { runs, threads } = board.held.data;
+	const titles = new Map(threads.map((t) => [t.id, t.title]));
+	const selectedIds = new Set(selected.map((item) => item.file.id));
 	const available = runs.filter((r) => r.report.trim()).reverse();
 	return (
 		<>
 			{!available.length && <small>No saved reports in this project.</small>}
 			{available.map((r) => {
-				const title =
-					threads.find((t) => t.id === r.id)?.title ?? "Worker report";
+				const title = titles.get(r.id) ?? "Worker report";
 				const file: Asset = {
 					id: r.request,
 					path: `Artifacts/${r.request}.md`,
@@ -198,7 +208,7 @@ function ChooseReport({
 						type="button"
 						className="qp-source-row"
 						key={r.request}
-						aria-pressed={selected.some((item) => item.file.id === r.request)}
+						aria-pressed={selectedIds.has(r.request)}
 						onClick={() => choose({ title, file })}
 					>
 						<MenuBookIcon />
@@ -206,9 +216,7 @@ function ChooseReport({
 							{title}
 							<small>{r.report.slice(0, 90)}</small>
 						</span>
-						{selected.some((item) => item.file.id === r.request) && (
-							<CheckIcon />
-						)}
+						{selectedIds.has(r.request) && <CheckIcon />}
 					</Button>
 				);
 			})}
@@ -330,13 +338,7 @@ function LibraryPage({
 		me?.kind === "person" ? me.person : "",
 	);
 	useRailRefresh(saved);
-	function stored(key: string) {
-		try {
-			return localStorage.getItem(saved + key);
-		} catch {
-			return null;
-		}
-	}
+	const stored = (key: string) => readFlag(saved + key);
 	function remember(key: string, value: string) {
 		try {
 			storeProject(saved + key, value);
@@ -431,39 +433,42 @@ function LibraryPage({
 			),
 		[],
 	);
-	function created(id: string) {
-		return createdTime(id, stored(`.created.${id}`));
-	}
-	function updated(id: string) {
-		return Math.max(created(id), summaries[id]?.updated ?? 0);
-	}
-	function timestamp(id: string) {
-		return sort === "Created" ? created(id) : updated(id);
-	}
-	function dateText(id: string) {
-		const ms = timestamp(id);
-		if (!ms) return "Date unavailable";
-		return new Date(ms).toLocaleDateString("en", {
-			month: "short",
-			day: "numeric",
-			...(new Date(ms).getFullYear() !== new Date().getFullYear()
-				? { year: "numeric" }
-				: {}),
-		});
-	}
-
+	const needle = query.trim().toLowerCase();
+	const year = new Date().getFullYear();
 	const rows = all
 		.filter(
 			(r) =>
 				r.kind === Board.name &&
-				(!onlyPinned || pinned(r.thing)) &&
-				r.name.toLowerCase().includes(query.trim().toLowerCase()),
+				r.name.toLowerCase().includes(needle) &&
+				(!onlyPinned || pinned(r.thing)),
 		)
+		.map((r) => {
+			const created = createdTime(r.thing, stored(`.created.${r.thing}`));
+			const timestamp =
+				sort === "Created"
+					? created
+					: Math.max(created, summaries[r.thing]?.updated ?? 0);
+			const isPinned = onlyPinned || pinned(r.thing);
+			const date = new Date(timestamp);
+			return {
+				...r,
+				timestamp,
+				isPinned,
+				unread: stored(`.unread.${r.thing}`) === "1",
+				position:
+					isPinned && sort === "Recent"
+						? Number(stored(`.position.${r.thing}`) ?? 1e6)
+						: 1e6,
+				dateText:
+					!timestamp || !Number.isFinite(date.getTime())
+						? "Date unavailable"
+						: (date.getFullYear() === year ? monthDay : fullDate).format(date),
+			};
+		})
 		.sort((a, b) =>
 			sort === "A to Z"
 				? a.name.localeCompare(b.name)
-				: timestamp(b.thing) - timestamp(a.thing) ||
-					a.name.localeCompare(b.name),
+				: b.timestamp - a.timestamp || a.name.localeCompare(b.name),
 		);
 	function open(thing: (typeof rows)[number]["thing"]) {
 		if (!held) return;
@@ -614,14 +619,10 @@ function LibraryPage({
 					const group = rows.filter((r) =>
 						summaries[r.thing]?.archived
 							? label === "Archived"
-							: label !== "Archived" && pinned(r.thing) === pin,
+							: label !== "Archived" && r.isPinned === pin,
 					);
 					if (pin && sort === "Recent")
-						group.sort(
-							(a, b) =>
-								Number(stored(`.position.${a.thing}`) ?? 1e6) -
-								Number(stored(`.position.${b.thing}`) ?? 1e6),
-						);
+						group.sort((a, b) => a.position - b.position);
 					function move(id: string, step: number) {
 						const at = group.findIndex((row) => row.thing === id);
 						if (at < 0 || !group[at + step]) return;
@@ -641,10 +642,7 @@ function LibraryPage({
 									(!onlyPinned || label === "Archived") && <h3>{label}</h3>}
 								<div className="qp-grid">
 									{group.map((r) => (
-										<div
-											key={r.thing}
-											data-unread={stored(`.unread.${r.thing}`) === "1"}
-										>
+										<div key={r.thing} data-unread={r.unread}>
 											<Button
 												hierarchy="tertiary"
 												density="compact"
@@ -653,9 +651,9 @@ function LibraryPage({
 												onClick={() => open(r.thing)}
 												aria-description={[
 													summaries[r.thing]?.archived ? "Archived" : "",
-													pinned(r.thing) ? "Pinned" : "",
-													stored(`.unread.${r.thing}`) === "1" ? "Unread" : "",
-													dateText(r.thing),
+													r.isPinned ? "Pinned" : "",
+													r.unread ? "Unread" : "",
+													r.dateText,
 												]
 													.filter(Boolean)
 													.join(", ")}
@@ -675,7 +673,7 @@ function LibraryPage({
 														}
 													>
 														{summaries[r.thing]?.archived ? "Archived · " : ""}
-														{dateText(r.thing)}
+														{r.dateText}
 													</small>
 												</span>
 											</Button>
@@ -694,7 +692,7 @@ function LibraryPage({
 														refresh((v) => v + 1);
 													}}
 												>
-													{pinned(r.thing) ? "Unpin" : "Pin"}
+													{r.isPinned ? "Unpin" : "Pin"}
 												</Menu.Item>
 												{pin &&
 													!query.trim() &&
@@ -723,9 +721,7 @@ function LibraryPage({
 														);
 													}}
 												>
-													{stored(`.unread.${r.thing}`) === "1"
-														? "Mark as read"
-														: "Mark as unread"}
+													{r.unread ? "Mark as read" : "Mark as unread"}
 												</Menu.Item>
 												<Menu.Item
 													onClick={() => {
