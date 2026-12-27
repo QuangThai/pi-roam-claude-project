@@ -1,0 +1,75 @@
+{
+  "name": "pi-roam-project",
+  "version": "0.16.0",
+  "type": "module",
+  "exports": {
+    "./contract": "./contract.ts"
+  },
+  "engines": {
+    "node": ">=26.15.1"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "^1.11.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.3.5",
+    "@earendil-works/pi-roam": "1.11.0",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/user-event": "14.6.14",
+    "@types/node": "22.19.19",
+    "jsdom": "31.0.1",
+    "playwright-core": "^1.66.1",
+    "typescript": "7.1.1-rc"
+  },
+  "scripts": {
+    "format": "biome format --write plugin.ts contract.ts web.tsx conversation.tsx plan-review.tsx server.ts rail.tsx queue.ts answers.ts actions.ts background.ts library.ts modules.tsx coordination.ts autonomy.tsx worktrees.ts review.tsx pulls.ts github.ts pull-panel.tsx workflow.ts workflow-panel.tsx choice.tsx test board.css",
+    "check": "tsc -p . && node --import ./scripts/junctions.mjs node_modules/@earendil-works/pi-roam/dist/pi-roam.js plugin check .",
+    "test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-concurrency=1 --test-timeout=120000 \"test/*.test.ts\"",
+    "test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/page --test --test-timeout=120000 --test-force-exit \"test/*.test.tsx\"",
+    "lint": "biome lint plugin.ts contract.ts web.tsx conversation.tsx plan-review.tsx server.ts rail.tsx queue.ts answers.ts actions.ts background.ts library.ts modules.tsx coordination.ts autonomy.tsx worktrees.ts review.tsx pulls.ts github.ts pull-panel.tsx workflow.ts workflow-panel.tsx choice.tsx test board.css",
+    "package": "npm pack --ignore-scripts",
+    "test:e2e": "node scripts/e2e.mjs",
+    "test:visual": "node scripts/visual.mjs",
+    "test:integration": "node --import @earendil-works/pi-roam/v1/testing/register --test test/server.test.ts",
+    "test:coordinator": "node scripts/v10-e2e.mjs",
+    "test:worktrees": "node scripts/v11-e2e.mjs",
+    "test:github": "node scripts/v12-e2e.mjs",
+    "test:workflows": "node scripts/v13-e2e.mjs",
+    "test:conversation": "node scripts/v16-conversation.mjs",
+    "test:layout": "node scripts/v16-layout.mjs",
+    "test:session-drafts": "node scripts/v15-drafts.mjs",
+    "test:components": "node scripts/v14-e2e.mjs",
+    "test:controls": "node scripts/draft-e2e.mjs && node scripts/buttons-e2e.mjs after --seed"
+  },
+  "keywords": [
+    "pi-roam-plugin"
+  ],
+  "files": [
+    "plugin.json",
+    "plugin.ts",
+    "contract.ts",
+    "web.tsx",
+    "plan-review.tsx",
+    "conversation.tsx",
+    "server.ts",
+    "board.css",
+    "tsconfig.json",
+    "rail.tsx",
+    "queue.ts",
+    "answers.ts",
+    "actions.ts",
+    "background.ts",
+    "library.ts",
+    "modules.tsx",
+    "coordination.ts",
+    "autonomy.tsx",
+    "worktrees.ts",
+    "review.tsx",
+    "pulls.ts",
+    "github.ts",
+    "pull-panel.tsx",
+    "workflow.ts",
+    "workflow-panel.tsx",
+    "choice.tsx"
+  ]
+}
