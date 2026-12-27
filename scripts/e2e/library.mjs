@@ -135,6 +135,10 @@ async function schedule() {
 				.first()
 				.click();
 			await back.getByText(/Pinned · Design/).waitFor();
+			assert.equal(
+				await back.locator(".qp-library a[download='report.md']").count(),
+				0,
+			);
 			await back
 				.locator(".qp-library summary")
 				.filter({ hasText: "Harbor checklist" })
@@ -449,8 +453,59 @@ async function draft() {
 		console.log("PASS draft and attachment retention, cancel clears all");
 	});
 }
+async function largeBatch() {
+	assert.equal(port, "8918", "Use the disposable lab for large uploads");
+	await run(async (p) => {
+		const click = (name) =>
+			p.getByRole("button", { name, exact: true }).first().click();
+		await click("New Coordinator project");
+		await click("New project");
+		await p.getByLabel("Project name").fill(`Large file batch ${Date.now()}`);
+		await click("Add project context");
+		const batch = Array.from({ length: 32 }, (_, i) => ({
+			name: `chapter-${i}.txt`,
+			mimeType: "text/plain",
+			buffer: Buffer.from(`Chapter ${i} sample text. `.repeat(4200)),
+		}));
+		await p
+			.locator(".qp-library input[type=file]")
+			.first()
+			.setInputFiles(batch);
+		await p.getByText("chapter-31.txt", { exact: false }).first().waitFor();
+		await click("Create project");
+		await p.locator(".qp-toolbar").waitFor({ timeout: 90000 });
+		await p.reload();
+		await p.getByRole("tab", { name: "Context", exact: true }).click();
+		const files = p.locator("details[data-file]");
+		await files.nth(batch.length - 1).waitFor();
+		assert.equal(await files.count(), batch.length);
+		assert.equal(await files.locator("pre, img, a[download]").count(), 0);
+		const file = files.filter({ hasText: "chapter-31.txt" });
+		await file.locator("summary").click();
+		await file.locator("pre").waitFor();
+		assert.ok(
+			(await file.locator("pre").innerText()).startsWith(
+				"Chapter 31 sample text.",
+			),
+		);
+		const [download] = await Promise.all([
+			p.waitForEvent("download"),
+			file.getByText("Download", { exact: true }).click(),
+		]);
+		const stream = await download.createReadStream();
+		const chunks = [];
+		for await (const chunk of stream) chunks.push(chunk);
+		assert.deepEqual(Buffer.concat(chunks), batch[31].buffer);
+		await file.locator("summary").click();
+		await file.locator("pre").waitFor({ state: "detached" });
+		assert.equal(await files.locator("a[download]").count(), 0);
+		console.log(
+			"PASS 32 attachments, reload, deferred preview, exact download and close",
+		);
+	});
+}
 if (import.meta.main)
-	await suite({ schedule, preferences, sources, draft }, [
+	await suite({ schedule, preferences, sources, draft, largeBatch }, [
 		"preferences",
 		"draft",
 		"schedule",

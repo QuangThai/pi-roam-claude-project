@@ -39,18 +39,20 @@ import {
 	usePopup,
 	useThing,
 	useThings,
+	useHost,
+	useHeldEach,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { LocationPicker } from "@earendil-works/pi-roam/v1/web/sessions";
 import {
 	type ReactNode,
-	useCallback,
+	useMemo,
 	useEffect,
 	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
-import { resourceUrl } from "../../core/library.ts";
+import { resourceUrl, uploadIssue } from "../../core/library.ts";
 import { messages } from "../../../plugin.ts";
 import { type Asset, Board } from "../../../contract.ts";
 import { projectFile } from "../modules.tsx";
@@ -86,45 +88,7 @@ function createdTime(thing: string, recorded: string | null) {
 		return 0;
 	return Number.parseInt(thing.slice(0, 13).replace("-", ""), 16);
 }
-type Summary = { updated: number; archived: boolean; editable: boolean };
-function CardInfo({
-	thing,
-	times,
-	report,
-}: {
-	thing: ThingId;
-	times: Map<string, number>;
-	report: (id: string, summary: Summary) => void;
-}) {
-	const board = useThing(
-		Board,
-		PI_WORKSPACE,
-		idOf(Board, { thing, kind: Board.name }),
-		["config", "archived", "links", "threads"] as const,
-	);
-	const data = board.kind === "ready" ? board.held.data : undefined;
-	const updated = data
-		? Math.max(
-				data.links.reduce(
-					(time, l) => Math.max(time, times.get(l.session) ?? 0),
-					0,
-				),
-				data.threads.reduce((time, t) => Math.max(time, t.created ?? 0), 0),
-			)
-		: 0;
-	const archived = data?.archived ?? false;
-	useEffect(() => {
-		if (board.kind === "ready")
-			report(thing, { updated, archived, editable: !!board.held.can.write });
-	}, [report, thing, updated, archived, board]);
-	return archived ? (
-		<span className="qp-symbol">
-			<ArchiveIcon />
-		</span>
-	) : (
-		<ProjectIcon index={data?.config.icon} />
-	);
-}
+const cardFields = ["config", "archived", "links", "threads"] as const;
 // The responsive shell unmounts the rail. Keep its modal in the page lifecycle.
 export function LibraryHost() {
 	const me = useMe();
@@ -232,6 +196,7 @@ function LibraryPage({
 	initialPins?: boolean;
 	onDismiss?: () => void;
 }) {
+	const host = useHost();
 	const root = useWorkspace(PI_WORKSPACE, read);
 	const listed = useThings(PI_WORKSPACE);
 	const held = root.kind === "ready" ? root.held : undefined;
@@ -353,19 +318,24 @@ function LibraryPage({
 	}, [saved]);
 	const pinned = (id: string) => stored(`.pin.${id}`) === "1";
 	const all = listed.kind === "ready" ? listed.rows : [];
-	const sources = (held?.data.children.rows ?? [])
-		.filter(
-			(r) =>
-				r.presence.kind === "present" &&
-				(r.kind === SessionWorkspace.name || r.kind === Project.name),
-		)
-		.map((r) => ({
-			id: r.workspace,
-			name: r.name,
-			chat: r.kind === SessionWorkspace.name,
-			at: r.presence.kind === "present" ? (r.presence.touchedAt ?? 0) : 0,
-		}))
-		.sort((a, b) => b.at - a.at || a.name.localeCompare(b.name));
+	const children = held?.data.children.rows;
+	const sources = useMemo(
+		() =>
+			(children ?? [])
+				.filter(
+					(r) =>
+						r.presence.kind === "present" &&
+						(r.kind === SessionWorkspace.name || r.kind === Project.name),
+				)
+				.map((r) => ({
+					id: r.workspace,
+					name: r.name,
+					chat: r.kind === SessionWorkspace.name,
+					at: r.presence.kind === "present" ? (r.presence.touchedAt ?? 0) : 0,
+				}))
+				.sort((a, b) => b.at - a.at || a.name.localeCompare(b.name)),
+		[children],
+	);
 	const suggestions = sources
 		.filter((row) => !row.chat && !places.some((item) => item.id === row.id))
 		.slice(0, 3);
@@ -414,44 +384,56 @@ function LibraryPage({
 		warn("");
 		create(false);
 	}
-	const activity = root;
-	const times = new Map<string, number>();
-	if (activity.kind === "ready")
-		for (const child of activity.held.data.children.rows) {
-			if (child.presence.kind === "present")
-				times.set(child.workspace, child.presence.touchedAt ?? 0);
-		}
-	const [summaries, setSummaries] = useState<Record<string, Summary>>({});
-	const report = useCallback(
-		(id: string, summary: Summary) =>
-			setSummaries((old) =>
-				old[id]?.updated === summary.updated &&
-				old[id]?.archived === summary.archived &&
-				old[id]?.editable === summary.editable
-					? old
-					: { ...old, [id]: summary },
-			),
-		[],
-	);
+	const visible = page || (!creating && browsing);
 	const needle = query.trim().toLowerCase();
 	const year = new Date().getFullYear();
-	const rows = all
-		.filter(
-			(r) =>
-				r.kind === Board.name &&
-				r.name.toLowerCase().includes(needle) &&
-				(!onlyPinned || pinned(r.thing)),
-		)
-		.map((r) => {
+	const matchesByName = visible
+		? all.filter(
+				(r) =>
+					r.kind === Board.name &&
+					r.name.toLowerCase().includes(needle) &&
+					(!onlyPinned || pinned(r.thing)),
+			)
+		: [];
+	const boards = useHeldEach(
+		Board.contract,
+		matchesByName.map((r) => ({
+			workspace: held?.data.info.workspace ?? PI_WORKSPACE,
+			thing: r.thing,
+		})),
+		cardFields,
+	);
+	const times = useMemo(() => {
+		const result = new Map<string, number>();
+		for (const child of children ?? [])
+			if (child.presence.kind === "present")
+				result.set(child.workspace, child.presence.touchedAt ?? 0);
+		return result;
+	}, [children]);
+	const rows = matchesByName
+		.map((r, index) => {
+			const board = boards[index];
+			const current = board?.kind === "ready" ? board.held : undefined;
+			const data = current?.data;
+			const updated = data
+				? Math.max(
+						data.links.reduce(
+							(time, l) => Math.max(time, times.get(l.session) ?? 0),
+							0,
+						),
+						data.threads.reduce((time, t) => Math.max(time, t.created ?? 0), 0),
+					)
+				: 0;
 			const created = createdTime(r.thing, stored(`.created.${r.thing}`));
 			const timestamp =
-				sort === "Created"
-					? created
-					: Math.max(created, summaries[r.thing]?.updated ?? 0);
+				sort === "Created" ? created : Math.max(created, updated);
 			const isPinned = onlyPinned || pinned(r.thing);
 			const date = new Date(timestamp);
 			return {
 				...r,
+				archived: data?.archived ?? false,
+				editable: !!current?.can.write,
+				icon: data?.config.icon,
 				timestamp,
 				isPinned,
 				unread: stored(`.unread.${r.thing}`) === "1",
@@ -482,320 +464,315 @@ function LibraryPage({
 		);
 	}
 
-	const list =
-		page || (!creating && browsing) ? (
-			<>
-				<div className="qp-library-top">
-					<h2>{onlyPinned ? "Pinned projects" : "Projects"}</h2>
-					{searching ? (
-						<div className="qp-project-search">
-							<Search
-								rootClassName="qp-search-field"
-								type="search"
-								ref={searchRef}
-								aria-label="Search projects"
-								placeholder="Search projects"
-								value={query}
-								onChange={(e) => search(e.target.value)}
-								onKeyDown={(e) => {
-									if (e.key === "Escape") {
-										e.preventDefault();
-										if (query) search("");
-										else {
-											showSearch(false);
-											requestAnimationFrame(() =>
-												searchButton.current?.focus(),
-											);
-										}
-									}
-								}}
-							/>
-							{query && (
-								<IconButton
-									hierarchy="tertiary"
-									density="compact"
-									type="button"
-									aria-label="Clear search"
-									onClick={() => {
-										search("");
-										searchRef.current?.focus();
-									}}
-								>
-									<CloseIcon />
-								</IconButton>
-							)}
-						</div>
-					) : (
-						<IconButton
-							hierarchy="tertiary"
-							density="compact"
-							type="button"
+	const list = visible ? (
+		<>
+			<div className="qp-library-top">
+				<h2>{onlyPinned ? "Pinned projects" : "Projects"}</h2>
+				{searching ? (
+					<div className="qp-project-search">
+						<Search
+							rootClassName="qp-search-field"
+							type="search"
+							ref={searchRef}
 							aria-label="Search projects"
+							placeholder="Search projects"
+							value={query}
+							onChange={(e) => search(e.target.value)}
 							onKeyDown={(e) => {
 								if (e.key === "Escape") {
 									e.preventDefault();
-									search("");
-									showSearch(false);
+									if (query) search("");
+									else {
+										showSearch(false);
+										requestAnimationFrame(() => searchButton.current?.focus());
+									}
 								}
 							}}
-							ref={searchButton}
-							onClick={() => {
-								showSearch(true);
-								requestAnimationFrame(() => searchRef.current?.focus());
-							}}
-						>
-							<SearchIcon />
-						</IconButton>
-					)}
-					<LibraryMenu
-						label="Sort projects"
-						icon={
-							<svg
-								aria-hidden="true"
-								width="18"
-								height="18"
-								viewBox="0 0 20 20"
-								fill="none"
-								stroke="currentColor"
-								strokeWidth="1.4"
-								strokeLinecap="round"
-								strokeLinejoin="round"
+						/>
+						{query && (
+							<IconButton
+								hierarchy="tertiary"
+								density="compact"
+								type="button"
+								aria-label="Clear search"
+								onClick={() => {
+									search("");
+									searchRef.current?.focus();
+								}}
 							>
-								<path d="M6 16V3L3 6M6 3l3 3M14 4v13l3-3m-3 3-3-3" />
-							</svg>
-						}
-					>
-						<Menu.Group>
-							<Menu.GroupLabel>Sort by</Menu.GroupLabel>
-							{["Recent", "Created", "A to Z"].map((item) => (
-								<Menu.Item
-									key={item}
-									onClick={() => {
-										order(item);
-										remember(".sort", item);
-									}}
-									endAdornment={sort === item ? <CheckIcon /> : undefined}
-								>
-									{item === "Recent" ? "Last updated" : item}
-								</Menu.Item>
-							))}
-						</Menu.Group>
-					</LibraryMenu>
-					{make && (
-						<Button
-							hierarchy="primary"
-							density="compact"
-							className="qp-primary"
-							type="button"
-							onClick={() => {
-								create(true);
-								if (page) browseState(true);
-							}}
-						>
-							New project
-						</Button>
-					)}
-				</div>
-				{feedback && <output>{feedback}</output>}
-				{listed.kind !== "ready" ? (
-					<p>
-						{listed.kind === "loading"
-							? "Loading projects…"
-							: "Projects unavailable."}
-					</p>
+								<CloseIcon />
+							</IconButton>
+						)}
+					</div>
 				) : (
-					!rows.length && (
-						<p>
-							{query
-								? "No projects match"
-								: onlyPinned
-									? "No pinned projects."
-									: "No projects yet."}
-						</p>
-					)
+					<IconButton
+						hierarchy="tertiary"
+						density="compact"
+						type="button"
+						aria-label="Search projects"
+						onKeyDown={(e) => {
+							if (e.key === "Escape") {
+								e.preventDefault();
+								search("");
+								showSearch(false);
+							}
+						}}
+						ref={searchButton}
+						onClick={() => {
+							showSearch(true);
+							requestAnimationFrame(() => searchRef.current?.focus());
+						}}
+					>
+						<SearchIcon />
+					</IconButton>
 				)}
-				{["Pinned", "Projects", "Archived"].map((label) => {
-					const pin = label === "Pinned";
-					const group = rows.filter((r) =>
-						summaries[r.thing]?.archived
-							? label === "Archived"
-							: label !== "Archived" && r.isPinned === pin,
-					);
-					if (pin && sort === "Recent")
-						group.sort((a, b) => a.position - b.position);
-					function move(id: string, step: number) {
-						const at = group.findIndex((row) => row.thing === id);
-						if (at < 0 || !group[at + step]) return;
-						const next = group.slice();
-						next.splice(at + step, 0, ...next.splice(at, 1));
-						next.forEach((r, i) => {
-							remember(`.position.${r.thing}`, String(i));
-						});
-
-						refresh((v) => v + 1);
+				<LibraryMenu
+					label="Sort projects"
+					icon={
+						<svg
+							aria-hidden="true"
+							width="18"
+							height="18"
+							viewBox="0 0 20 20"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.4"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+						>
+							<path d="M6 16V3L3 6M6 3l3 3M14 4v13l3-3m-3 3-3-3" />
+						</svg>
 					}
+				>
+					<Menu.Group>
+						<Menu.GroupLabel>Sort by</Menu.GroupLabel>
+						{["Recent", "Created", "A to Z"].map((item) => (
+							<Menu.Item
+								key={item}
+								onClick={() => {
+									order(item);
+									remember(".sort", item);
+								}}
+								endAdornment={sort === item ? <CheckIcon /> : undefined}
+							>
+								{item === "Recent" ? "Last updated" : item}
+							</Menu.Item>
+						))}
+					</Menu.Group>
+				</LibraryMenu>
+				{make && (
+					<Button
+						hierarchy="primary"
+						density="compact"
+						className="qp-primary"
+						type="button"
+						onClick={() => {
+							create(true);
+							if (page) browseState(true);
+						}}
+					>
+						New project
+					</Button>
+				)}
+			</div>
+			{feedback && <output>{feedback}</output>}
+			{listed.kind !== "ready" ? (
+				<p>
+					{listed.kind === "loading"
+						? "Loading projects…"
+						: "Projects unavailable."}
+				</p>
+			) : (
+				!rows.length && (
+					<p>
+						{query
+							? "No projects match"
+							: onlyPinned
+								? "No pinned projects."
+								: "No projects yet."}
+					</p>
+				)
+			)}
+			{["Pinned", "Projects", "Archived"].map((label) => {
+				const pin = label === "Pinned";
+				const group = rows.filter((r) =>
+					r.archived
+						? label === "Archived"
+						: label !== "Archived" && r.isPinned === pin,
+				);
+				if (pin && sort === "Recent")
+					group.sort((a, b) => a.position - b.position);
+				function move(id: string, step: number) {
+					const at = group.findIndex((row) => row.thing === id);
+					if (at < 0 || !group[at + step]) return;
+					const next = group.slice();
+					next.splice(at + step, 0, ...next.splice(at, 1));
+					next.forEach((r, i) => {
+						remember(`.position.${r.thing}`, String(i));
+					});
 
-					return (
-						group.length > 0 && (
-							<section key={label}>
-								{label !== "Projects" &&
-									(!onlyPinned || label === "Archived") && <h3>{label}</h3>}
-								<div className="qp-grid">
-									{group.map((r) => (
-										<div key={r.thing} data-unread={r.unread}>
-											<Button
-												hierarchy="tertiary"
-												density="compact"
-												type="button"
-												aria-label={r.name}
-												onClick={() => open(r.thing)}
-												aria-description={[
-													summaries[r.thing]?.archived ? "Archived" : "",
-													r.isPinned ? "Pinned" : "",
-													r.unread ? "Unread" : "",
-													r.dateText,
-												]
-													.filter(Boolean)
-													.join(", ")}
-											>
-												<CardInfo
-													thing={r.thing}
-													times={times}
-													report={report}
-												/>
-												<span className="qp-card-title">
-													{r.name}
-													<small
-														title={
-															sort === "Created"
-																? "Project created"
-																: "Latest visible session activity or thread creation"
-														}
-													>
-														{summaries[r.thing]?.archived ? "Archived · " : ""}
-														{r.dateText}
-													</small>
+					refresh((v) => v + 1);
+				}
+
+				return (
+					group.length > 0 && (
+						<section key={label}>
+							{label !== "Projects" &&
+								(!onlyPinned || label === "Archived") && <h3>{label}</h3>}
+							<div className="qp-grid">
+								{group.map((r) => (
+									<div key={r.thing} data-unread={r.unread}>
+										<Button
+											hierarchy="tertiary"
+											density="compact"
+											type="button"
+											aria-label={r.name}
+											onClick={() => open(r.thing)}
+											aria-description={[
+												r.archived ? "Archived" : "",
+												r.isPinned ? "Pinned" : "",
+												r.unread ? "Unread" : "",
+												r.dateText,
+											]
+												.filter(Boolean)
+												.join(", ")}
+										>
+											{r.archived ? (
+												<span className="qp-symbol">
+													<ArchiveIcon />
 												</span>
-											</Button>
-											<LibraryMenu
-												card
-												label={`Project options for ${r.name}`}
-												icon={<MoreHorizIcon />}
-											>
-												<Menu.Item
-													onClick={() => {
-														remember(
-															`.pin.${r.thing}`,
-															pinned(r.thing) ? "0" : "1",
-														);
+											) : (
+												<ProjectIcon index={r.icon} />
+											)}
+											<span className="qp-card-title">
+												{r.name}
+												<small
+													title={
+														sort === "Created"
+															? "Project created"
+															: "Latest visible session activity or thread creation"
+													}
+												>
+													{r.archived ? "Archived · " : ""}
+													{r.dateText}
+												</small>
+											</span>
+										</Button>
+										<LibraryMenu
+											card
+											label={`Project options for ${r.name}`}
+											icon={<MoreHorizIcon />}
+										>
+											<Menu.Item
+												onClick={() => {
+													remember(
+														`.pin.${r.thing}`,
+														pinned(r.thing) ? "0" : "1",
+													);
 
-														refresh((v) => v + 1);
-													}}
-												>
-													{r.isPinned ? "Unpin" : "Pin"}
-												</Menu.Item>
-												{pin &&
-													!query.trim() &&
-													group.length > 1 &&
-													sort === "Recent" && (
-														<>
-															<Menu.Item
-																disabled={group[0] === r}
-																onClick={() => move(r.thing, -1)}
-															>
-																Move earlier
-															</Menu.Item>
-															<Menu.Item
-																disabled={group.at(-1) === r}
-																onClick={() => move(r.thing, 1)}
-															>
-																Move later
-															</Menu.Item>
-														</>
-													)}
-												<Menu.Item
-													onClick={() => {
-														remember(
-															`.unread.${r.thing}`,
-															stored(`.unread.${r.thing}`) === "1" ? "0" : "1",
-														);
-													}}
-												>
-													{r.unread ? "Mark as read" : "Mark as unread"}
-												</Menu.Item>
-												<Menu.Item
-													onClick={() => {
-														const url = links.href(
-															{
-																kind: "thing",
-																workspace: PI_WORKSPACE,
-																thing: r.thing,
-															},
-															{ kind: "app", app: CodingApp },
-														);
-														window.open(url, "_blank", "noopener,noreferrer");
-													}}
-												>
-													Open in new window
-												</Menu.Item>
-												<Menu.Item
-													onClick={async () => {
-														try {
-															await navigator.clipboard.writeText(
-																new URL(
-																	links.href(
-																		{
-																			kind: "thing",
-																			workspace: PI_WORKSPACE,
-																			thing: r.thing,
-																		},
-																		{ kind: "app", app: CodingApp },
-																	),
-																	location.href,
-																).href,
-															);
-															notify("Link copied");
-														} catch {
-															notify("Copy unavailable");
-														}
-													}}
-												>
-													Copy link
-												</Menu.Item>
-												{summaries[r.thing]?.archived ? (
-													<Menu.Item onClick={() => open(r.thing)}>
-														View archived project
-													</Menu.Item>
-												) : (
-													["Settings", "Notifications", "Archive"]
-														.filter(
-															(item) =>
-																item !== "Archive" ||
-																summaries[r.thing]?.editable,
-														)
-														.map((item) => (
-															<Menu.Item
-																key={item}
-																onClick={() => {
-																	browseState(false);
-																	if (!requestProject(r.thing, item))
-																		open(r.thing);
-																}}
-															>
-																{item}
-															</Menu.Item>
-														))
+													refresh((v) => v + 1);
+												}}
+											>
+												{r.isPinned ? "Unpin" : "Pin"}
+											</Menu.Item>
+											{pin &&
+												!query.trim() &&
+												group.length > 1 &&
+												sort === "Recent" && (
+													<>
+														<Menu.Item
+															disabled={group[0] === r}
+															onClick={() => move(r.thing, -1)}
+														>
+															Move earlier
+														</Menu.Item>
+														<Menu.Item
+															disabled={group.at(-1) === r}
+															onClick={() => move(r.thing, 1)}
+														>
+															Move later
+														</Menu.Item>
+													</>
 												)}
-											</LibraryMenu>
-										</div>
-									))}
-								</div>
-							</section>
-						)
-					);
-				})}
-			</>
-		) : null;
+											<Menu.Item
+												onClick={() => {
+													remember(
+														`.unread.${r.thing}`,
+														stored(`.unread.${r.thing}`) === "1" ? "0" : "1",
+													);
+												}}
+											>
+												{r.unread ? "Mark as read" : "Mark as unread"}
+											</Menu.Item>
+											<Menu.Item
+												onClick={() => {
+													const url = links.href(
+														{
+															kind: "thing",
+															workspace: PI_WORKSPACE,
+															thing: r.thing,
+														},
+														{ kind: "app", app: CodingApp },
+													);
+													window.open(url, "_blank", "noopener,noreferrer");
+												}}
+											>
+												Open in new window
+											</Menu.Item>
+											<Menu.Item
+												onClick={async () => {
+													try {
+														await navigator.clipboard.writeText(
+															new URL(
+																links.href(
+																	{
+																		kind: "thing",
+																		workspace: PI_WORKSPACE,
+																		thing: r.thing,
+																	},
+																	{ kind: "app", app: CodingApp },
+																),
+																location.href,
+															).href,
+														);
+														notify("Link copied");
+													} catch {
+														notify("Copy unavailable");
+													}
+												}}
+											>
+												Copy link
+											</Menu.Item>
+											{r.archived ? (
+												<Menu.Item onClick={() => open(r.thing)}>
+													View archived project
+												</Menu.Item>
+											) : (
+												["Settings", "Notifications", "Archive"]
+													.filter((item) => item !== "Archive" || r.editable)
+													.map((item) => (
+														<Menu.Item
+															key={item}
+															onClick={() => {
+																browseState(false);
+																if (!requestProject(r.thing, item))
+																	open(r.thing);
+															}}
+														>
+															{item}
+														</Menu.Item>
+													))
+											)}
+										</LibraryMenu>
+									</div>
+								))}
+							</div>
+						</section>
+					)
+				);
+			})}
+		</>
+	) : null;
 	return (
 		<>
 			{page && (
@@ -892,6 +869,12 @@ function LibraryPage({
 												);
 												for (const f of files)
 													assets.push(await projectFile(f));
+												const issue = uploadIssue([], assets);
+												if (issue) throw Error(issue);
+												// Keep ordinary creations atomic. Large creation messages can close the host link.
+												const separate =
+													assets.length > 1 &&
+													new Blob([JSON.stringify(assets)]).size > 900000;
 												const { thing } = await make.makeThing(
 													{
 														kind: Board.name,
@@ -900,7 +883,9 @@ function LibraryPage({
 															icon,
 															goal: goal.trim(),
 															...(repository ? { repository } : {}),
-															...(assets.length ? { files: assets } : {}),
+															...(assets.length && !separate
+																? { files: assets }
+																: {}),
 															...(documents.length
 																? { documents: documents.map((d) => d.id) }
 																: {}),
@@ -913,6 +898,40 @@ function LibraryPage({
 													ctx,
 												);
 												remember(`.created.${thing}`, String(Date.now()));
+												if (separate) {
+													let sent = 0;
+													try {
+														const project = await host.get(
+															Board.contract,
+															{
+																workspace:
+																	held?.data.info.workspace ?? PI_WORKSPACE,
+																thing,
+															},
+															ctx,
+														);
+														try {
+															if (!project.editLibrary)
+																throw Error("Project is read-only.");
+															for (const file of assets) {
+																await project.editLibrary(
+																	{ op: "Upload", id: file.id, file },
+																	ctx,
+																);
+																sent++;
+															}
+														} finally {
+															project.release();
+														}
+													} catch {
+														resetCreation();
+														notify(
+															`${name.trim()} was created. ${sent} of ${assets.length} uploads confirmed. Check Context before adding missing files.`,
+														);
+														return;
+													}
+												}
+
 												remember(`.icon.${thing}`, String(icon));
 												resetCreation();
 												open(thing);

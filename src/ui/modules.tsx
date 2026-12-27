@@ -15,7 +15,13 @@ import {
 	useAction,
 	useMe,
 } from "@earendil-works/pi-roam/v1/web";
-import { useEffect, useRef, useState } from "react";
+import {
+	type ComponentProps,
+	type ReactNode,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { Ideas, useControl } from "./autonomy.tsx";
 import { Choice } from "./choice.tsx";
 import type { Asset, Timer } from "../../contract.ts";
@@ -654,6 +660,32 @@ export async function projectFile(f: File, folder = ""): Promise<Asset> {
 	};
 	return file;
 }
+// The native disclosure can also be opened by a pinned item or the folder menu.
+function FileDetails({
+	summary,
+	children,
+	...props
+}: Omit<ComponentProps<"details">, "children"> & {
+	summary: ReactNode;
+	children: () => ReactNode;
+}) {
+	const [expanded, setExpanded] = useState(false);
+	return (
+		<details
+			{...props}
+			onToggle={(event) => setExpanded(event.currentTarget.open)}
+		>
+			<summary>{summary}</summary>
+			{expanded && children()}
+		</details>
+	);
+}
+
+const fileDate = new Intl.DateTimeFormat("en", {
+	month: "short",
+	day: "numeric",
+});
+
 export function Files({
 	type,
 	sort,
@@ -941,12 +973,6 @@ export function Files({
 				type !== "Links" && <small>No matching files</small>}
 			{rows.map((f) => {
 				const text = f.kind === "Text" || f.kind === "Artifact";
-				const url = text
-					? `data:text/plain;charset=utf-8,${encodeURIComponent(f.content)}`
-					: "data:" +
-						(f.kind === "Image" ? f.mime : "application/octet-stream") +
-						";base64," +
-						f.content;
 				const actions = (
 					<div className="qp-file-actions">
 						<Button
@@ -1033,126 +1059,139 @@ export function Files({
 						key={f.id}
 						data-directory={f.kind === "Folder"}
 					>
-						<details
+						<FileDetails
 							data-file={f.id}
 							key={f.id}
 							draggable={!!write}
 							onDragStart={(e) =>
 								e.dataTransfer.setData("application/x-qp-item", f.id)
 							}
-						>
-							<summary>
-								{f.pinned ? "Pinned · " : ""}
-								{f.kind === "Folder" && <FolderIcon />}
-								{directory ? f.path.slice(directory.length + 1) : f.path}
-								<time dateTime={new Date(f.at).toISOString()}>
-									{new Date(f.at).toLocaleDateString("en", {
-										month: "short",
-										day: "numeric",
-									})}
-								</time>
-							</summary>
-							{f.kind !== "Folder" && actions}
-							{info === f.id && (
-								<dl className="qp-file-info">
-									<dt>Path</dt>
-									<dd>{f.path}</dd>
-									<dt>Type</dt>
-									<dd>{f.mime || f.kind}</dd>
-									<dt>Edited</dt>
-									<dd>{new Date(f.at).toLocaleString()}</dd>
-									{f.kind === "Folder" ? (
-										<>
-											<dt>Contents</dt>
-											<dd>
-												{
-													files.filter((item) =>
-														item.path.startsWith(`${f.path}/`),
-													).length
-												}{" "}
-												items
-											</dd>
-										</>
-									) : (
-										<>
-											<dt>Size</dt>
-											<dd>
-												{(text
-													? new Blob([f.content]).size
-													: Math.max(
-															0,
-															Math.floor(
-																(f.content.replace(/=+$/, "").length * 3) / 4,
-															),
-														)
-												).toLocaleString()}{" "}
-												bytes
-											</dd>
-										</>
-									)}
-								</dl>
-							)}
-							{f.kind === "Folder" ? (
-								<Button
-									hierarchy="secondary"
-									density="compact"
-									type="button"
-									onClick={() => {
-										enter(f.path);
-										change(f.path);
-									}}
-								>
-									Open folder
-								</Button>
-							) : (
+							summary={
 								<>
-									{text ? (
-										<pre>{f.content.slice(0, 12000)}</pre>
-									) : f.kind === "Image" ? (
-										<img alt={f.path} src={url} />
-									) : (
-										<small>Binary file</small>
-									)}
-									<a download={f.path.split("/").pop()} href={url}>
-										Download
-									</a>
+									{f.pinned ? "Pinned · " : ""}
+									{f.kind === "Folder" && <FolderIcon />}
+									{directory ? f.path.slice(directory.length + 1) : f.path}
+									<time dateTime={new Date(f.at).toISOString()}>
+										{fileDate.format(f.at)}
+									</time>
 								</>
-							)}
-							{write && (
-								<>
-									{" "}
-									{text && (
-										<>
-											<Input
-												aria-label="Question about file"
-												value={question}
-												onChange={(e) => ask(e.target.value)}
-												placeholder="Ask about the first 12,000 characters"
-											/>
+							}
+						>
+							{() => {
+								const url = text
+									? `data:text/plain;charset=utf-8,${encodeURIComponent(f.content)}`
+									: "data:" +
+										(f.kind === "Image" ? f.mime : "application/octet-stream") +
+										";base64," +
+										f.content;
+								return (
+									<>
+										{f.kind !== "Folder" && actions}
+										{info === f.id && (
+											<dl className="qp-file-info">
+												<dt>Path</dt>
+												<dd>{f.path}</dd>
+												<dt>Type</dt>
+												<dd>{f.mime || f.kind}</dd>
+												<dt>Edited</dt>
+												<dd>{new Date(f.at).toLocaleString()}</dd>
+												{f.kind === "Folder" ? (
+													<>
+														<dt>Contents</dt>
+														<dd>
+															{
+																files.filter((item) =>
+																	item.path.startsWith(`${f.path}/`),
+																).length
+															}{" "}
+															items
+														</dd>
+													</>
+												) : (
+													<>
+														<dt>Size</dt>
+														<dd>
+															{(text
+																? new Blob([f.content]).size
+																: Math.max(
+																		0,
+																		Math.floor(
+																			(f.content.replace(/=+$/, "").length *
+																				3) /
+																				4,
+																		),
+																	)
+															).toLocaleString()}{" "}
+															bytes
+														</dd>
+													</>
+												)}
+											</dl>
+										)}
+										{f.kind === "Folder" ? (
 											<Button
 												hierarchy="secondary"
 												density="compact"
 												type="button"
-												disabled={!question.trim() || act.pending}
-												onClick={() =>
-													act.run(async (ctx) => {
-														await write.editLibrary(
-															{ op: "Send", id: f.id, text: question },
-															ctx,
-														);
-														ask("");
-														show(f.id);
-													})
-												}
+												onClick={() => {
+													enter(f.path);
+													change(f.path);
+												}}
 											>
-												Ask coordinator
+												Open folder
 											</Button>
-											{sent === f.id && <small>Sent</small>}
-										</>
-									)}
-								</>
-							)}
-						</details>
+										) : (
+											<>
+												{text ? (
+													<pre>{f.content.slice(0, 12000)}</pre>
+												) : f.kind === "Image" ? (
+													<img alt={f.path} src={url} />
+												) : (
+													<small>Binary file</small>
+												)}
+												<a download={f.path.split("/").pop()} href={url}>
+													Download
+												</a>
+											</>
+										)}
+										{write && (
+											<>
+												{" "}
+												{text && (
+													<>
+														<Input
+															aria-label="Question about file"
+															value={question}
+															onChange={(e) => ask(e.target.value)}
+															placeholder="Ask about the first 12,000 characters"
+														/>
+														<Button
+															hierarchy="secondary"
+															density="compact"
+															type="button"
+															disabled={!question.trim() || act.pending}
+															onClick={() =>
+																act.run(async (ctx) => {
+																	await write.editLibrary(
+																		{ op: "Send", id: f.id, text: question },
+																		ctx,
+																	);
+																	ask("");
+																	show(f.id);
+																})
+															}
+														>
+															Ask coordinator
+														</Button>
+														{sent === f.id && <small>Sent</small>}
+													</>
+												)}
+											</>
+										)}
+									</>
+								);
+							}}
+						</FileDetails>
 						{f.kind === "Folder" && (
 							<div className="qp-folder-options">
 								<Popover.Root
@@ -1200,71 +1239,76 @@ export function Files({
 			{reports.map((r) => {
 				const title = reportTitle(r.id);
 				return (
-					<details key={r.request}>
-						<summary>{title}</summary>
-						<small>
-							{r.state} · {r.proof.checks}
-						</small>
-						<pre>{r.report}</pre>
-						<a
-							download="report.md"
-							href={`data:text/plain;charset=utf-8,${encodeURIComponent(r.report)}`}
-						>
-							Download
-						</a>{" "}
-						{write && (
-							<Button
-								hierarchy="secondary"
-								density="compact"
-								type="button"
-								disabled={act.pending || savedFiles.has(r.request)}
-								onClick={() =>
-									act.run((ctx) =>
-										write.editLibrary(
-											{
-												op: "Upload",
-												id: r.request,
-												file: {
-													id: r.request,
-													path: `Artifacts/${r.request}.md`,
-													kind: "Artifact",
-													mime: "text/markdown",
-													content: r.report,
-													pinned: false,
-													at: Date.now(),
-												},
-											},
-											ctx,
-										),
-									)
-								}
-							>
-								{savedFiles.has(r.request) ? "Saved to files" : "Save to files"}
-							</Button>
+					<FileDetails key={r.request} summary={title}>
+						{() => (
+							<>
+								<small>
+									{r.state} · {r.proof.checks}
+								</small>
+								<pre>{r.report}</pre>
+								<a
+									download="report.md"
+									href={`data:text/plain;charset=utf-8,${encodeURIComponent(r.report)}`}
+								>
+									Download
+								</a>{" "}
+								{write && (
+									<Button
+										hierarchy="secondary"
+										density="compact"
+										type="button"
+										disabled={act.pending || savedFiles.has(r.request)}
+										onClick={() =>
+											act.run((ctx) =>
+												write.editLibrary(
+													{
+														op: "Upload",
+														id: r.request,
+														file: {
+															id: r.request,
+															path: `Artifacts/${r.request}.md`,
+															kind: "Artifact",
+															mime: "text/markdown",
+															content: r.report,
+															pinned: false,
+															at: Date.now(),
+														},
+													},
+													ctx,
+												),
+											)
+										}
+									>
+										{savedFiles.has(r.request)
+											? "Saved to files"
+											: "Save to files"}
+									</Button>
+								)}
+								{write && (
+									<Button
+										hierarchy="secondary"
+										density="compact"
+										type="button"
+										onClick={() =>
+											act.run((ctx) =>
+												write.editLibrary(
+													{
+														op: "Remember",
+														text: r.report.slice(0, 3000),
+														source: title,
+														id: uid(),
+													},
+													ctx,
+												),
+											)
+										}
+									>
+										Save to memory
+									</Button>
+								)}
+							</>
 						)}
-						{write && (
-							<Button
-								hierarchy="secondary"
-								density="compact"
-								type="button"
-								onClick={() =>
-									act.run((ctx) =>
-										write.editLibrary(
-											{
-												op: "Remember",
-												text: r.report.slice(0, 3000),
-												source: title,
-												id: uid(),
-											},
-											ctx,
-										),
-									)
-								}
-							>
-								Save to memory
-							</Button>
-						)}
-					</details>
+					</FileDetails>
 				);
 			})}
 			<div className="qp-file-total">
