@@ -17,7 +17,7 @@ import { SessionFrame } from "@earendil-works/pi-roam/v1/web/coding";
 import { useRef, useEffect, useLayoutEffect, useState } from "react";
 import { latestAnswer, proposals, routing } from "../core/answers.ts";
 import type { Timer } from "../../contract.ts";
-import type { Props } from "../../web.tsx";
+import type { Props } from "./board-types.ts";
 const activity = ["activity"] as const;
 const none = [] as const;
 function useReadingPosition(

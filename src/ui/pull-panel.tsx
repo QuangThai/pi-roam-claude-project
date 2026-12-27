@@ -3,7 +3,7 @@ import { ErrorLine, useAction, useMe } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
 import type { Pull } from "../../contract.ts";
 import { orderedChecks, prLink, pullGroup, readable } from "../core/pulls.ts";
-import type { Props } from "../../web.tsx";
+import type { Props } from "./board-types.ts";
 export function PullPanel({ held, id }: Pick<Props, "held"> & { id: string }) {
 	const me = useMe(),
 		write = held.can.write,

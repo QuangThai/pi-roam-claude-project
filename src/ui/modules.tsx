@@ -20,7 +20,7 @@ import { Ideas, useControl } from "./autonomy.tsx";
 import { Choice } from "./choice.tsx";
 import type { Asset, Timer } from "../../contract.ts";
 import { upcoming } from "../core/library.ts";
-import type { Props } from "../../web.tsx";
+import type { Props } from "./board-types.ts";
 
 const PreferenceSwitch = Switch.Root;
 

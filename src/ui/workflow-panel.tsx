@@ -4,7 +4,7 @@ import { ErrorLine, useAction, useLinks } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useState } from "react";
 import { Choice, projectOptions } from "./choice.tsx";
 import type { Timer, Workflow } from "../../contract.ts";
-import type { Props } from "../../web.tsx";
+import type { Props } from "./board-types.ts";
 import type { workflowRequest } from "../core/workflow.ts";
 
 type Row = { target: string; title: string; after: number };

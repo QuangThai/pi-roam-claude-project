@@ -2,7 +2,7 @@ import { Button } from "@earendil-works/elanor-react";
 import { ErrorLine, useAction, useMe } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
 import type { Review } from "../../contract.ts";
-import type { Props } from "../../web.tsx";
+import type { Props } from "./board-types.ts";
 export function WorktreeReview({
 	held,
 	id,
