@@ -311,6 +311,7 @@ export function ProjectMail({
 							) : (
 								<>
 									<TextArea
+										className="qp-message-draft"
 										aria-label="Project message"
 										rows={2}
 										maxLength={3000}

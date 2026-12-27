@@ -25,6 +25,7 @@ export const statuses = [
 	"Working",
 	"Waiting on you",
 	"Ready for review",
+	"Report received",
 	"Resolved",
 ] as const;
 const status = oneOf(...statuses);
@@ -310,7 +311,9 @@ const step = obj({
 	thread: id,
 	request: id,
 });
+const receipt = obj({ session: SessionId, entry: int({ min: 1 }) });
 const batch = obj({
+	receipt: opt(receipt),
 	delegation: opt(delegateRequest),
 	id,
 	steps: arr(step),
@@ -339,6 +342,7 @@ export const control = obj({
 export const controls = arr(control);
 export type Control = Static<typeof control>;
 export const instruction = obj({
+	receipt: opt(receipt),
 	op: oneOf(
 		"Settings",
 		"Plan",

@@ -133,7 +133,7 @@ async function menus() {
 
 					const view = p.locator('[aria-label="View options"]:visible').first();
 					if (!(await view.isVisible()))
-						await p.locator('[aria-label="Overview"]:visible').first().click();
+						await p.locator(".qp-top-toggle:visible").click();
 					{
 						const threads = p.getByRole("tab", {
 							name: "Threads",

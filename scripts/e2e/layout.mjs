@@ -59,7 +59,8 @@ for (const z of [1, 1.25]) {
 				.locator(".qp-toolbar")
 				.waitFor({ state: "attached", timeout: 18000 });
 			const bar = p.locator(".qp-tabs");
-			if (!(await bar.isVisible())) await click("Overview");
+			if (!(await bar.isVisible()))
+				await p.locator(".qp-top-toggle:visible").click();
 			await p.locator(".qp-item").first().waitFor();
 			await p.mouse.move(0, 0);
 			const shot = async (state) => {

@@ -287,6 +287,7 @@ export function coordinatorMethods({
 					);
 				} else if (op === "Delivered" && b) {
 					b.state = "Delivered";
+					if (input.receipt) b.receipt = input.receipt;
 				} else if (op === "Blocked" && b) {
 					b.state = "Blocked";
 					b.note = text ?? "Check the worker.";

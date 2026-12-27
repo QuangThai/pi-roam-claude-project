@@ -686,6 +686,33 @@
 	padding-block: 12px;
 	font-weight: 500;
 }
+.qp-frame
+	[data-row-key]:has(> .qp-receipt[data-original="false"])
+	> [data-transcript-user="own"] {
+	display: none;
+}
+.qp-receipt {
+	border-inline-start: 2px solid var(--qp-edge);
+	padding-inline-start: 14px;
+	margin-block: 12px;
+	overflow-wrap: anywhere;
+	line-height: 1.5;
+}
+.qp-receipt > div {
+	margin-block: 12px;
+	white-space: pre-wrap;
+}
+.qp-receipt > div > button[data-density] {
+	color: var(--semantic-color-text-information);
+	max-width: 100%;
+	white-space: normal;
+	height: auto;
+	text-align: start;
+	padding-inline: 0;
+}
+.qp-receipt small {
+	color: var(--qp-muted);
+}
 .qp-review-answer {
 	display: flex;
 	align-items: center;
@@ -694,6 +721,9 @@
 	margin-block: 8px;
 }
 
+.qp-main:has(.qp-mail-panel .qp-message-draft) > .qp-chat [data-composer] {
+	display: none;
+}
 .qp-workspace .qp-main > .qp-mail > .qp-mail-panel {
 	flex: 0 1 auto;
 	max-height: 48dvh;
@@ -835,7 +865,29 @@
 .qp-flow > .qp-line:empty {
 	display: none;
 }
+.qp-chat-name {
+	display: none;
+}
 @media (max-width: 360px) {
+	.qp-workspace .qp-toolbar {
+		gap: 2px;
+	}
+	.qp-workspace .qp-toolbar > button[data-density] {
+		padding-inline: 4px;
+	}
+	.qp-session-name {
+		display: none;
+	}
+	.qp-chat-name {
+		display: inline;
+	}
+}
+@media (max-width: 300px) {
+	.qp-top-toggle small {
+		display: none;
+	}
+}
+@media (max-width: 430px) {
 	.qp-workspace .qp-title-action > .qp-symbol {
 		display: none;
 	}

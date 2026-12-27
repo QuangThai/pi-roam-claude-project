@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.17.0]
+
+- Open a thread directly from a verified coordinator report. Show the original message on demand and leave unmatched history untouched.
+- Separate automatic reports from explicit review requests. Keep independent native drafts when switching conversations.
+- Bring files, repositories and artifacts forward in Context. Open Threads and Context directly on narrow screens.
+
 ## [0.16.1]
 
 - Keep threads from different years in separate date groups.

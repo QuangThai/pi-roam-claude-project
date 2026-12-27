@@ -166,6 +166,8 @@
 	width: 28px;
 	height: 28px;
 }
+.qp-workspace .qp-toolbar .qp-mobile-context,
+.qp-toolbar .qp-mobile-name,
 .qp-show .qp-toolbar .qp-top-toggle,
 .qp-show .qp-toolbar .qp-top-add,
 .qp-workspace .qp-tabs .qp-phone-settings {
@@ -268,6 +270,7 @@
 	height: 13px;
 }
 .qp-item > i[data-status="Working"],
+.qp-item > i[data-status="Reports received"],
 .qp-item > i[data-status="Ready for review"] {
 	border: 3px solid var(--semantic-color-text-information);
 }
@@ -344,10 +347,7 @@
 .qp-context .qp-instructions {
 	width: 100%;
 	text-align: left;
-	padding: 16px;
-	border-radius: var(--semantic-dimension-radius-large);
-	background: var(--qp-paper);
-	border: 1px solid var(--qp-edge);
+	padding: 6px 0;
 	display: grid;
 	gap: 6px;
 }
@@ -634,9 +634,14 @@
 	margin-right: auto;
 }
 @media (max-width: 900px) {
-	.qp-workspace .qp-toolbar .qp-top-add {
-		font-size: 0;
-		gap: 0;
+	.qp-workspace
+		.qp-toolbar
+		:is(.qp-top-add, .qp-top-settings, .qp-top-toggle svg) {
+		display: none;
+	}
+	.qp-workspace .qp-toolbar .qp-mobile-context,
+	.qp-workspace .qp-toolbar .qp-mobile-name {
+		display: inline-flex;
 	}
 	.qp-library .qp-library-top input[type="search"] {
 		flex-basis: 100%;
@@ -658,8 +663,12 @@
 .qp-docs .qp-doc-actions {
 	top: 6px;
 }
-.qp-context .qp-instructions {
-	min-height: 90px;
+.qp-repositories {
+	margin-block: 16px;
+}
+.qp-workspace .qp-context .qp-repositories summary {
+	cursor: pointer;
+	padding-block: 8px;
 }
 .qp-workspace .qp-docs .qp-create-doc:not([open]) {
 	display: none;

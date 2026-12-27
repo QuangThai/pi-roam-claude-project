@@ -36,6 +36,7 @@ import {
 	parseStep,
 	scanRepository,
 } from "../core/actions.ts";
+import { submittedEntry } from "../core/receipts.ts";
 import { latestAnswer } from "../core/answers.ts";
 import { Board, backgroundCommand, backgroundStatus } from "../../contract.ts";
 import {
@@ -432,7 +433,7 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 									},
 									ctx,
 								);
-								await write.setStatus({ id, status: "Ready for review" }, ctx);
+								await write.setStatus({ id, status: "Report received" }, ctx);
 								const memory = report.match(/^MEMORY:\s*(.{1,1500})$/im)?.[1];
 								if (memory && control?.prefs.learn && (await memoryEnabled()))
 									await write.coordinate(
@@ -465,6 +466,7 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 								(r) => r && (r.state === "Reported" || r.state === "Reviewed"),
 							)
 						) {
+							let entry: number | undefined;
 							if (control?.prefs.reports && !b.delegation) {
 								const state = (await until(present.activity, () => true, ctx))
 									.summary as SessionSummary | null;
@@ -478,13 +480,11 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 									cancel.current
 								)
 									continue;
-								const sender = withTicks(
-									await ctx.get(AgentConversation, {
-										session,
-										conversation: ROOT_MAIN,
-									}),
-									"send",
-								);
+								const channel = await ctx.get(AgentConversation, {
+									session,
+									conversation: ROOT_MAIN,
+								});
+								const sender = withTicks(channel, "send");
 								if (!sender) continue;
 								const data = b.steps.map((s, i) => ({
 									thread: threads.find((t) => t.id === s.thread)?.title,
@@ -492,16 +492,34 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 									report: rows[i]?.report.slice(0, 1700),
 									checks: rows[i]?.proof.checks,
 								}));
+								const text = reportMessage(data);
+								const started = Date.now();
 								await sender.submit(
 									{
-										parts: [reportMessage(data)],
+										parts: [text],
 										requestId: `batch-${thing}-${b.id}`,
 										whenBusy: "followUp",
 									},
 									ctx,
 								);
+								const reader = withTicks(channel, "read");
+								if (reader) {
+									// Presentation metadata is optional. A failed read must never retry delivery.
+									const page = await reader
+										.entries({ limit: 8, order: "descending" }, ctx)
+										.catch(() => undefined);
+									if (page)
+										entry = submittedEntry(page.items, person, text, started);
+								}
 							}
-							await write.coordinate({ op: "Delivered", id: b.id }, ctx);
+							await write.coordinate(
+								{
+									op: "Delivered",
+									id: b.id,
+									...(entry ? { receipt: { session, entry } } : {}),
+								},
+								ctx,
+							);
 						}
 					}
 					const schedules = await until(write.timers, () => true, ctx);
@@ -606,7 +624,7 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 									},
 									ctx,
 								);
-								await write.setStatus({ id, status: "Ready for review" }, ctx);
+								await write.setStatus({ id, status: "Report received" }, ctx);
 							}
 							await write.editTask(
 								{

@@ -687,6 +687,7 @@ const fileDate = new Intl.DateTimeFormat("en", {
 });
 
 export function Files({
+	repositories,
 	type,
 	sort,
 	creating,
@@ -696,6 +697,7 @@ export function Files({
 	uploading,
 	close,
 }: Panel & {
+	repositories?: React.ReactNode;
 	type: string;
 	sort: string;
 	creating: boolean;
@@ -963,7 +965,7 @@ export function Files({
 			<ErrorLine text={act.error} />
 			{rows.length > 0 && (
 				<div className="qp-file-total">
-					<small>Name</small>
+					<small>Files</small>
 					<small>Edited</small>
 				</div>
 			)}
@@ -1234,6 +1236,7 @@ export function Files({
 					</div>
 				);
 			})}
+			{!directory && repositories}
 			{reports.length > 0 && <h3>Artifacts · {reports.length}</h3>}
 
 			{reports.map((r) => {

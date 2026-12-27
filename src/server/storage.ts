@@ -90,7 +90,7 @@ export const checklist = projectPlugin.thingValue(Board, "todos", {
 	empty: [],
 });
 export const items = projectPlugin.thingValue(Board, "threads", {
-	version: 3,
+	version: 4,
 	migrate: (old) => old as Static<typeof threads>,
 	schema: threads,
 	empty: [],
@@ -129,7 +129,7 @@ export const workPlans = projectPlugin.thingValue(Board, "workflows", {
 	empty: [],
 });
 export const flows = projectPlugin.thingValue(Board, "controls", {
-	version: 3,
+	version: 4,
 	migrate: (old) => old as Control[],
 	schema: controls,
 	empty: [],

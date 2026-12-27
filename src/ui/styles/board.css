@@ -587,8 +587,7 @@
 	.qp-workspace .qp-toolbar {
 		padding: 0 2px 6px;
 	}
-	.qp-toolbar .qp-top-add span,
-	.qp-toolbar .qp-top-toggle span {
+	.qp-toolbar .qp-top-toggle span:first-of-type {
 		display: none;
 	}
 	.qp-workspace :is(.qp-toolbar, .qp-tabs) > button,

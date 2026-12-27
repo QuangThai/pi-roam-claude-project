@@ -49,7 +49,8 @@ export function useThreadOverview({
 			const run = latest.get(t.id);
 			const state = activity?.summary as SessionSummary | null;
 			const pull = pulls.get(t.id);
-			let label: string = t.status;
+			let label: string =
+				t.status === "Report received" ? "Reports received" : t.status;
 			if (activity?.attention === "needs-you") label = "Waiting on you";
 			else if (state?.run === "busy" || activity?.attention === "working")
 				label = "Working";

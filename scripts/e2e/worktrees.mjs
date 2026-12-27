@@ -106,7 +106,7 @@ await run(async (p, shot) => {
 		assert.equal(git("branch", "--show-current"), "main");
 		console.log("PASS isolated writes and dirty source preserved");
 		await panel
-			.locator('.qp-item [aria-label="Ready for review"]')
+			.locator('.qp-item [aria-label="Reports received"]')
 			.nth(1)
 			.waitFor({ timeout: 25000 });
 		await panel

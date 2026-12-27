@@ -50,6 +50,28 @@ async function approval() {
 			console.log(
 				"PASS approved natural list, exactly two workers and summary",
 			);
+			const receipt = main.locator(".qp-receipt").first();
+			await receipt.getByText("2 thread reports").waitFor();
+			await receipt.getByText("Show original").click();
+			await main
+				.getByText(/^\[Batch results\]/)
+				.first()
+				.waitFor();
+			await receipt.getByText("Show summary").click();
+			await receipt
+				.getByRole("button", { name: "Inspect Cedar colors" })
+				.click();
+			await p
+				.locator(".qp-worker-head")
+				.getByText("Inspect Cedar colors")
+				.waitFor();
+			await p.locator(".qp-worker-head button").first().click();
+			assert.equal(
+				await receipt
+					.getByRole("button", { name: "Inspect Cedar colors" })
+					.evaluate((button) => button === document.activeElement),
+				true,
+			);
 			await ask("Repeat the colors check, please.");
 			await main
 				.getByText("Send follow-up", { exact: true })

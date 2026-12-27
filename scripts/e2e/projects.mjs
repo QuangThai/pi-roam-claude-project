@@ -312,6 +312,7 @@ await run(async (p, shot) => {
 			.fill("What changed?");
 	};
 	await compose(name);
+	assert.equal(await p.locator(".qp-main [data-composer]:visible").count(), 0);
 	await click("Deny");
 	await panel.getByText(/Message · Denied/).waitFor();
 	await pickOption(panel.getByLabel("Project action"), "Read context");

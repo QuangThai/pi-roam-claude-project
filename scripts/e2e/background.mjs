@@ -47,7 +47,8 @@ async function closedTabs() {
 			.check();
 		await click("Save settings");
 		await p.getByRole("tab", { name: "Context", exact: true }).click();
-		await p.getByText("Working folder", { exact: true }).waitFor();
+		await p.getByText("Repositories", { exact: true }).waitFor();
+		await p.getByText("Working folder settings", { exact: true }).click();
 		await p.getByText("Browse repository files", { exact: true }).click();
 		const own = p.locator(".qp-columns aside .qp-remote");
 		await own.getByLabel("Repository path").fill("example.ts");
@@ -229,7 +230,7 @@ async function messages() {
 			.check();
 		await click("Save settings");
 		await p.getByRole("tab", { name: "Context", exact: true }).click();
-		await p.getByText("Working folder", { exact: true }).waitFor();
+		await p.getByText("Repositories", { exact: true }).waitFor();
 		await p.getByRole("tab", { name: "Threads", exact: true }).click();
 		await click("+ New thread");
 		await p.getByLabel("Assignments", { exact: true }).fill("Original title");

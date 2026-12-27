@@ -97,7 +97,8 @@ async function buttons() {
 				await p.evaluate((z) => {
 					document.documentElement.style.zoom = z;
 				}, zoom);
-			if (!(await bar.isVisible())) await click("Overview");
+			if (!(await bar.isVisible()))
+				await p.locator(".qp-top-toggle:visible").click();
 			const rows = p.locator(".qp-group .qp-item");
 			await rows.nth(1).waitFor();
 			if (width === 1280) await click("Expand panel");
@@ -312,8 +313,10 @@ async function forms() {
 					"Repository",
 				);
 			}
-			if (loc === "context")
+			if (loc === "context") {
+				await p.getByText("Working folder settings", { exact: true }).click();
 				await p.getByText("Browse repository files", { exact: true }).click();
+			}
 			const panel = p
 				.locator(
 					loc === "context"

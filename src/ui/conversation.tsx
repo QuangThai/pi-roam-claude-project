@@ -17,6 +17,7 @@ import { SessionFrame } from "@earendil-works/pi-roam/v1/web/coding";
 import { useRef, useEffect, useLayoutEffect, useState } from "react";
 import { latestAnswer, proposals, routing } from "../core/answers.ts";
 import type { Timer } from "../../contract.ts";
+import { ThreadReceipt } from "./thread-receipt.tsx";
 import type { Props } from "./board-types.ts";
 const activity = ["activity"] as const;
 const none = [] as const;
@@ -90,6 +91,7 @@ function useReadingPosition(
 }
 export function Conversation({
 	board,
+	visit,
 	model,
 	onInline,
 	positions,
@@ -98,6 +100,7 @@ export function Conversation({
 	onRoute,
 }: {
 	board?: Props;
+	visit?: (id: string, button: HTMLButtonElement) => void;
 	model?: Timer["plan"]["model"];
 	onInline?: (id: string) => void;
 	session: SessionId;
@@ -121,6 +124,7 @@ export function Conversation({
 
 	const [error, setError] = useState("");
 	const [original, showOriginal] = useState(false);
+	const [items, setItems] = useState<readonly unknown[]>([]);
 	const [ideas, setIdeas] = useState<{
 		raw: string;
 		at: number;
@@ -143,6 +147,7 @@ export function Conversation({
 				ctx,
 			);
 			if (live) {
+				setItems(result.items);
 				const route = routing(result.items);
 				setIdeas({
 					raw: latestAnswer(result.items),
@@ -262,6 +267,24 @@ export function Conversation({
 					<p>Enable Coding to view this session.</p>
 				)}
 			</div>
+			{board &&
+				visit &&
+				summary?.main === ROOT_MAIN &&
+				board.held.data.controls.flatMap((c) =>
+					c.batches
+						.filter((b) => b.receipt?.session === session)
+						.map((b) => (
+							<ThreadReceipt
+								key={b.id}
+								frame={frame}
+								batch={b}
+								owner={c.owner}
+								data={board.held.data}
+								items={items}
+								visit={visit}
+							/>
+						)),
+				)}
 			{answer &&
 				reviewable &&
 				write &&

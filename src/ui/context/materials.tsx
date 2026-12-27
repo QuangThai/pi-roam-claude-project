@@ -170,7 +170,8 @@ export function ResourceLinks({
 export function Materials({
 	workspace,
 	held,
-}: Pick<Props, "workspace" | "held">) {
+	repositories,
+}: Pick<Props, "workspace" | "held"> & { repositories: React.ReactNode }) {
 	const all = useThings(workspace);
 	const parent = useWorkspace(workspace, none);
 	const make = parent.kind === "ready" ? parent.held.can.make : undefined;
@@ -228,8 +229,178 @@ export function Materials({
 	const filtered = docs
 		.filter((d) => d.name.toLowerCase().includes(query.trim().toLowerCase()))
 		.sort((a, b) => (sort === "Name" ? a.name.localeCompare(b.name) : 0));
+	const [dragging, drag] = useState(false);
+	const documents = type === "All types" || type === "Documents";
+	const groupView = (group: string) => {
+		const files = filtered.filter(
+			(d) =>
+				(referenceStates.get(d.thing) ?? "Available in workspace") === group,
+		);
+		if (group === "Pinned" && !files.length && !extra && !dragging) return null;
+		return (
+			<details
+				className="qp-group"
+				key={group}
+				onDragOver={(e) => {
+					if (write && group === "Pinned") e.preventDefault();
+				}}
+				onDrop={(e) => {
+					if (!write || group !== "Pinned") return;
+					e.preventDefault();
+					const key = e.dataTransfer.getData("application/x-qp-item");
+					const doc = docs.find((d) => d.thing === key);
+					if (doc)
+						action.run((ctx) =>
+							write.reference({ thing: doc.thing, state: "Pinned" }, ctx),
+						);
+					else if (held.data.library.files.some((f) => f.id === key))
+						action.run((ctx) =>
+							write.editLibrary({ op: "Pin", id: key, on: true }, ctx),
+						);
+				}}
+				open={!!query || group !== "Available in workspace"}
+			>
+				<summary>
+					{group}{" "}
+					<small>{files.length + (group === "Pinned" ? extra : 0)}</small>
+				</summary>
+				{group === "Pinned" &&
+					favorites.map((f) => (
+						<div key={f.id}>
+							<Button
+								hierarchy="secondary"
+								density="compact"
+								type="button"
+								onClick={() => {
+									const item = Array.from(
+										root.current?.querySelectorAll<HTMLDetailsElement>(
+											"details[data-file]",
+										) ?? [],
+									).find((el) => el.dataset.file === f.id);
+									if (item) {
+										item.open = true;
+										item.scrollIntoView({ block: "nearest" });
+									} else {
+										showSearch(true);
+										search(f.path);
+									}
+								}}
+							>
+								<FolderIcon />
+								{f.path}
+							</Button>
+							{write && (
+								<Button
+									hierarchy="secondary"
+									density="compact"
+									type="button"
+									onClick={() =>
+										action.run((ctx) =>
+											write.editLibrary(
+												{ op: "Pin", id: f.id, on: false },
+												ctx,
+											),
+										)
+									}
+								>
+									Unpin
+								</Button>
+							)}
+						</div>
+					))}
+				{group === "Pinned" &&
+					favoriteLinks.map((r) => (
+						<div key={r.id}>
+							<a target="_blank" rel="noreferrer" href={r.url}>
+								{r.title}
+							</a>
+							{write && (
+								<Button
+									hierarchy="secondary"
+									density="compact"
+									type="button"
+									onClick={() =>
+										action.run((ctx) =>
+											write.resource({ id: r.id, change: "Unpin" }, ctx),
+										)
+									}
+								>
+									Unpin
+								</Button>
+							)}
+						</div>
+					))}
+				{!files.length && !extra && group === "Pinned" && (
+					<p>Drag a file here to pin it</p>
+				)}
+				{files.map((d) => (
+					<div key={d.thing}>
+						<Button
+							hierarchy="secondary"
+							density="compact"
+							draggable={!!write}
+							onDragStart={(e) =>
+								e.dataTransfer.setData("application/x-qp-item", d.thing)
+							}
+							type="button"
+							onClick={() =>
+								links.open({ kind: "thing", workspace, thing: d.thing })
+							}
+						>
+							<MenuBookIcon />
+							{d.name}
+						</Button>
+						{write && (
+							<Button
+								hierarchy="secondary"
+								density="compact"
+								type="button"
+								disabled={action.pending}
+								onClick={() =>
+									action.run((ctx) =>
+										write.reference(
+											{
+												thing: d.thing,
+												state: group === "Linked" ? "Pinned" : "Linked",
+											},
+											ctx,
+										),
+									)
+								}
+							>
+								{group === "Pinned"
+									? "Unpin"
+									: group === "Linked"
+										? "Pin"
+										: "Link"}
+							</Button>
+						)}
+						{write && group !== "Available in workspace" && (
+							<Button
+								hierarchy="secondary"
+								density="compact"
+								type="button"
+								onClick={() =>
+									action.run((ctx) =>
+										write.reference({ thing: d.thing, state: "Removed" }, ctx),
+									)
+								}
+							>
+								Unlink
+							</Button>
+						)}
+					</div>
+				))}
+			</details>
+		);
+	};
 	return (
-		<section className="qp-docs" ref={root}>
+		<section
+			className="qp-docs"
+			ref={root}
+			onDragStartCapture={() => drag(true)}
+			onDragEndCapture={() => drag(false)}
+		>
 			<div className="qp-doc-actions">
 				{write && (
 					<div className="qp-add-material">
@@ -458,173 +629,7 @@ export function Materials({
 					</form>
 				</details>
 			)}
-			{(type === "All types" || type === "Documents") &&
-				["Pinned", "Linked", "Available in workspace"].map((group) => {
-					const files = filtered.filter(
-						(d) =>
-							(referenceStates.get(d.thing) ?? "Available in workspace") ===
-							group,
-					);
-					return (
-						<details
-							className="qp-group"
-							key={group}
-							onDragOver={(e) => {
-								if (write && group === "Pinned") e.preventDefault();
-							}}
-							onDrop={(e) => {
-								if (!write || group !== "Pinned") return;
-								e.preventDefault();
-								const key = e.dataTransfer.getData("application/x-qp-item");
-								const doc = docs.find((d) => d.thing === key);
-								if (doc)
-									action.run((ctx) =>
-										write.reference({ thing: doc.thing, state: "Pinned" }, ctx),
-									);
-								else if (held.data.library.files.some((f) => f.id === key))
-									action.run((ctx) =>
-										write.editLibrary({ op: "Pin", id: key, on: true }, ctx),
-									);
-							}}
-							open={!!query || group !== "Available in workspace"}
-						>
-							<summary>
-								{group}{" "}
-								<small>{files.length + (group === "Pinned" ? extra : 0)}</small>
-							</summary>
-							{group === "Pinned" &&
-								favorites.map((f) => (
-									<div key={f.id}>
-										<Button
-											hierarchy="secondary"
-											density="compact"
-											type="button"
-											onClick={() => {
-												const item = Array.from(
-													root.current?.querySelectorAll<HTMLDetailsElement>(
-														"details[data-file]",
-													) ?? [],
-												).find((el) => el.dataset.file === f.id);
-												if (item) {
-													item.open = true;
-													item.scrollIntoView({ block: "nearest" });
-												} else {
-													showSearch(true);
-													search(f.path);
-												}
-											}}
-										>
-											<FolderIcon />
-											{f.path}
-										</Button>
-										{write && (
-											<Button
-												hierarchy="secondary"
-												density="compact"
-												type="button"
-												onClick={() =>
-													action.run((ctx) =>
-														write.editLibrary(
-															{ op: "Pin", id: f.id, on: false },
-															ctx,
-														),
-													)
-												}
-											>
-												Unpin
-											</Button>
-										)}
-									</div>
-								))}
-							{group === "Pinned" &&
-								favoriteLinks.map((r) => (
-									<div key={r.id}>
-										<a target="_blank" rel="noreferrer" href={r.url}>
-											{r.title}
-										</a>
-										{write && (
-											<Button
-												hierarchy="secondary"
-												density="compact"
-												type="button"
-												onClick={() =>
-													action.run((ctx) =>
-														write.resource({ id: r.id, change: "Unpin" }, ctx),
-													)
-												}
-											>
-												Unpin
-											</Button>
-										)}
-									</div>
-								))}
-							{!files.length && !extra && group === "Pinned" && (
-								<p>Drag a file here to pin it</p>
-							)}
-							{files.map((d) => (
-								<div key={d.thing}>
-									<Button
-										hierarchy="secondary"
-										density="compact"
-										draggable={!!write}
-										onDragStart={(e) =>
-											e.dataTransfer.setData("application/x-qp-item", d.thing)
-										}
-										type="button"
-										onClick={() =>
-											links.open({ kind: "thing", workspace, thing: d.thing })
-										}
-									>
-										<MenuBookIcon />
-										{d.name}
-									</Button>
-									{write && (
-										<Button
-											hierarchy="secondary"
-											density="compact"
-											type="button"
-											disabled={action.pending}
-											onClick={() =>
-												action.run((ctx) =>
-													write.reference(
-														{
-															thing: d.thing,
-															state: group === "Linked" ? "Pinned" : "Linked",
-														},
-														ctx,
-													),
-												)
-											}
-										>
-											{group === "Pinned"
-												? "Unpin"
-												: group === "Linked"
-													? "Pin"
-													: "Link"}
-										</Button>
-									)}
-									{write && group !== "Available in workspace" && (
-										<Button
-											hierarchy="secondary"
-											density="compact"
-											type="button"
-											onClick={() =>
-												action.run((ctx) =>
-													write.reference(
-														{ thing: d.thing, state: "Removed" },
-														ctx,
-													),
-												)
-											}
-										>
-											Unlink
-										</Button>
-									)}
-								</div>
-							))}
-						</details>
-					);
-				})}
+			{documents && ["Pinned", "Linked"].map(groupView)}
 			{(type === "All types" || type === "Links") && (
 				<ResourceLinks
 					sort={sort}
@@ -637,6 +642,7 @@ export function Materials({
 				/>
 			)}
 			<Files
+				repositories={type === "All types" && !query && repositories}
 				held={held}
 				query={query}
 				uploading={uploading}
@@ -650,6 +656,7 @@ export function Materials({
 					reports(false);
 				}}
 			/>
+			{documents && groupView("Available in workspace")}
 			<ErrorLine text={action.error} />
 		</section>
 	);

@@ -16,9 +16,11 @@ Ask for a follow-up by naming the thread. Check the destination before choosing 
 
 ## Project navigation
 
-Ask the coordinator a question or describe the work. Select a thread to reply directly. Use the back arrow to return to the coordinator. Desktop keeps the thread list beside the active session. Narrow screens show one surface at a time. Drafts belong to their original sessions.
+Ask the coordinator a question or describe the work. Select a thread to reply directly. Use the back arrow to return to the coordinator. Desktop keeps the thread list beside the active session. On narrow screens, select **Threads** or **Context** beside the conversation title. Open **Threads** to start a new thread or reach project settings. Drafts belong to their original sessions.
 
-Context contains project instructions, uploaded files, saved reports and the working folder. Select **Browse repository files** for manual inspection. Use the plus menu for Memory and Scheduled tasks. Use Project settings for model defaults, access and background activity. Save pending edits before following a shortcut out of Settings.
+**Reports received** means a worker returned an answer. Check the evidence before treating the work as complete. Select a thread title in a linked report to reply, or choose **Show original** to read the full delivery message. Older or unmatched messages remain unchanged.
+
+Context contains project instructions, uploaded files, repositories and artifacts. Expand **Working folder settings** under **Repositories** and select **Browse repository files** for manual inspection. Use the plus menu for Memory and Scheduled tasks. Use Project settings for model defaults, access and background activity. Save pending edits before following a shortcut out of Settings.
 
 ## Tasks and thread review
 

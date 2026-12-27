@@ -135,7 +135,7 @@ await run(async (p) => {
 			await p.locator(".qp-item").first().waitFor();
 			assert.equal(await p.locator(".qp-item").count(), 1);
 			assert.ok(
-				await p.locator('.qp-item [aria-label="Ready for review"]').count(),
+				await p.locator('.qp-item [aria-label="Reports received"]').count(),
 			);
 		}
 		assert.deepEqual(errors, []);

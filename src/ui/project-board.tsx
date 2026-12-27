@@ -226,6 +226,10 @@ export function ProjectBoard(props: Props) {
 	}
 
 	const returnPosition = useRef(0);
+	const reportOrigin = useRef<{
+		button: HTMLButtonElement;
+		overview: boolean;
+	} | null>(null);
 	const closedGroups = useRef(new Set<string>());
 
 	const reports = useMemo(
@@ -460,7 +464,7 @@ export function ProjectBoard(props: Props) {
 						(t) =>
 							["Waiting on you", "Failed"].includes(t.label) ||
 							(rules.threads === "All activity" &&
-								t.label === "Ready for review"),
+								["Reports received", "Ready for review"].includes(t.label)),
 					).length)
 		: 0;
 	useEffect(() => {
@@ -495,7 +499,11 @@ export function ProjectBoard(props: Props) {
 	}
 	useLayoutEffect(() => {
 		if (tab !== "Threads") return;
-		if (!selected && overview.current) {
+		if (!selected && reportOrigin.current) {
+			const origin = reportOrigin.current;
+			reportOrigin.current = null;
+			origin.button.focus({ preventScroll: true });
+		} else if (!selected && overview.current) {
 			overview.current.scrollTop = returnPosition.current;
 			if (lastWorker.current) {
 				const rows =
@@ -666,9 +674,12 @@ export function ProjectBoard(props: Props) {
 									<ProjectIcon index={config.icon} />
 									{awaiting && <output>Waiting for reply</output>}
 									<strong>
-										{!place && !narrow
-											? projectName || "Coordinator"
-											: "Coordinator"}
+										<span className="qp-session-name">
+											{!place && !narrow
+												? projectName || "Coordinator"
+												: "Coordinator"}
+										</span>
+										<span className="qp-chat-name">Chat</span>
 									</strong>
 									<ChevronLeftIcon />
 								</Menu.Trigger>
@@ -784,6 +795,7 @@ export function ProjectBoard(props: Props) {
 							hierarchy="tertiary"
 							density="compact"
 							type="button"
+							className="qp-top-settings"
 							title="Project settings"
 							aria-label="Project settings"
 							onClick={() => display("Settings")}
@@ -798,11 +810,12 @@ export function ProjectBoard(props: Props) {
 							ref={overviewButton}
 							aria-expanded={visible}
 							title={visible ? "Hide overview" : "Overview"}
-							aria-label={visible ? "Hide overview" : "Overview"}
+							aria-label={visible ? "Hide overview" : undefined}
 							onClick={() => {
 								if (visible) hideOverview();
 								else {
-									toggle(true);
+									if (window.innerWidth <= 900) display("Threads");
+									else toggle(true);
 									requestAnimationFrame(() =>
 										overview.current
 											?.querySelector<HTMLButtonElement>(
@@ -825,7 +838,24 @@ export function ProjectBoard(props: Props) {
 								<path d="M10 2v12" />
 							</svg>
 							<span>Overview</span>
+							<span className="qp-mobile-name">Threads</span>
 							{alerts > 0 && <small aria-hidden="true">{alerts}</small>}
+						</Button>
+						<Button
+							type="button"
+							hierarchy="tertiary"
+							density="compact"
+							className="qp-mobile-context"
+							onClick={() => {
+								display("Context");
+								requestAnimationFrame(() =>
+									overview.current
+										?.querySelector<HTMLButtonElement>("[aria-selected=true]")
+										?.focus(),
+								);
+							}}
+						>
+							Context
 						</Button>
 					</div>
 
@@ -842,6 +872,12 @@ export function ProjectBoard(props: Props) {
 					{active ? (
 						<Conversation
 							board={props}
+							visit={(id, button) => {
+								if (!threadIds.has(id)) return;
+								reportOrigin.current = { button, overview: visible };
+								display("Threads");
+								pick(id);
+							}}
 							onInline={setInlinePlan}
 							model={config.worker ?? defaultModel}
 							positions={positions.current}
@@ -927,6 +963,11 @@ export function ProjectBoard(props: Props) {
 									aria-label="‹ Threads"
 									title="Back to threads and coordinator"
 									onClick={() => {
+										if (reportOrigin.current)
+											toggle(
+												reportOrigin.current.overview &&
+													window.innerWidth > 900,
+											);
 										showOptions(false);
 										pick("");
 									}}
@@ -1628,28 +1669,37 @@ export function ProjectBoard(props: Props) {
 												"Tell the coordinator how to work in this project."}
 										</span>
 									</Button>
-									<Materials workspace={workspace} held={held} />
-
-									<h3>Working folder</h3>
-									<Repository workspace={workspace} held={held} />
-									<Button
-										hierarchy="secondary"
-										density="compact"
-										type="button"
-										onClick={() => {
-											display("Settings");
-											sectionTo("Environment");
-										}}
-									>
-										Manage in project settings
-									</Button>
-									<FolderLinks workspace={workspace} held={held} />
-									{config.repository && write && (
-										<details>
-											<summary>Browse repository files</summary>
-											<RepoReader target={thing} held={held} />
-										</details>
-									)}
+									<Materials
+										workspace={workspace}
+										held={held}
+										repositories={
+											<div className="qp-repositories">
+												<h3>Repositories</h3>
+												<Repository workspace={workspace} held={held} />
+												<details>
+													<summary>Working folder settings</summary>
+													<Button
+														hierarchy="secondary"
+														density="compact"
+														type="button"
+														onClick={() => {
+															display("Settings");
+															sectionTo("Environment");
+														}}
+													>
+														Manage in project settings
+													</Button>
+													<FolderLinks workspace={workspace} held={held} />
+													{config.repository && write && (
+														<details>
+															<summary>Browse repository files</summary>
+															<RepoReader target={thing} held={held} />
+														</details>
+													)}
+												</details>
+											</div>
+										}
+									/>
 									{config.notes && (
 										<>
 											<h3>Decisions and notes</h3>

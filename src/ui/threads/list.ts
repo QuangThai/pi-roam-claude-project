@@ -4,6 +4,7 @@ export const groups = [
 	"Waiting on you",
 	"Failed",
 	"Ready for review",
+	"Reports received",
 	"Working",
 	"Landing",
 	"Queued",
