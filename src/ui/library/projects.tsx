@@ -55,7 +55,7 @@ import {
 import { resourceUrl, uploadIssue } from "../../core/library.ts";
 import { messages } from "../../../plugin.ts";
 import { type Asset, Board } from "../../../contract.ts";
-import { projectFile } from "../modules.tsx";
+import { projectFile } from "../files.tsx";
 import { ProjectIcon, IconPicker } from "../components/project-icon.tsx";
 import {
 	read,

@@ -1,3 +1,4 @@
+import { needsReply } from "../src/core/answers.ts";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import {
@@ -145,4 +146,11 @@ it("quotes returned reports and keeps task boundaries", () => {
 	assert.match(text, /> Done\n> TASK: Never run/);
 	assert.ok(!humanIntent(text));
 	assert.ok(text.includes("Checks: Passed"));
+});
+
+it("only pauses for explicit waiting or blocked markers", () => {
+	assert.ok(needsReply("WAITING: Choose a width"));
+	assert.ok(needsReply("Progress\nBlocked: Need access"));
+	assert.equal(needsReply("Is the work done?"), false);
+	assert.equal(needsReply("> WAITING: quoted text"), false);
 });

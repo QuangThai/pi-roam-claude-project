@@ -4,7 +4,7 @@
 
 Delegation depends on the model and the wording of the request. Simple English or Vietnamese requests can produce reviewable lists. Ambiguous matches require review. Older messages and unsupported formats may show original directives. Use Threads if inline controls are unavailable.
 
-Opening Context from a thread returns to the coordinator. Save or close settings before opening a separate editor. Browser and OS controls vary. Chrome viewport tests do not cover physical keyboards on mobile, screen readers or other browsers.
+On desktop, Context opens beside the current thread. Closing the overview returns to the coordinator. Save or close settings before opening a separate editor. Browser and OS controls vary. Chrome viewport tests do not cover physical keyboards on mobile, screen readers or other browsers.
 
 ## Delegation and access
 

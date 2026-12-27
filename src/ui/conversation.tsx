@@ -17,7 +17,7 @@ import { SessionFrame } from "@earendil-works/pi-roam/v1/web/coding";
 import { useRef, useEffect, useLayoutEffect, useState } from "react";
 import { latestAnswer, proposals, routing } from "../core/answers.ts";
 import type { Timer } from "../../contract.ts";
-import { ThreadReceipt } from "./thread-receipt.tsx";
+import { ThreadReceipts } from "./thread-receipt.tsx";
 import type { Props } from "./board-types.ts";
 const activity = ["activity"] as const;
 const none = [] as const;
@@ -124,7 +124,6 @@ export function Conversation({
 
 	const [error, setError] = useState("");
 	const [original, showOriginal] = useState(false);
-	const [items, setItems] = useState<readonly unknown[]>([]);
 	const [ideas, setIdeas] = useState<{
 		raw: string;
 		at: number;
@@ -147,7 +146,6 @@ export function Conversation({
 				ctx,
 			);
 			if (live) {
-				setItems(result.items);
 				const route = routing(result.items);
 				setIdeas({
 					raw: latestAnswer(result.items),
@@ -163,6 +161,55 @@ export function Conversation({
 	}, [completed, read, board?.held.can.write, reader.overlap]);
 	const write = board?.held.can.write;
 	const me = useMe();
+	const owner = me?.kind === "person" ? me.person : "";
+	const ids =
+		summary?.main === ROOT_MAIN
+			? board?.held.data.controls
+					.find((c) => c.owner === owner)
+					?.batches.flatMap((b) =>
+						b.receipt?.session === session ? [b.receipt.entry] : [],
+					)
+					.join(",")
+			: "";
+	const [entries, setEntries] = useState<readonly unknown[]>([]);
+	const receipts = useAction(held);
+	const cache = useRef(new Map<number, unknown>());
+	useEffect(() => {
+		cache.current.clear();
+		setEntries([]);
+	}, [session, owner, read]);
+	useEffect(() => {
+		if (!ids || !read) {
+			cache.current.clear();
+			return;
+		}
+		let live = true;
+		void receipts.overlap(async (ctx) => {
+			const next = new Map<number, unknown>();
+			for (const raw of ids.split(",")) {
+				if (!live) return;
+				const id = Number(raw) as NonNullable<
+					Parameters<typeof read.entries>[0]["minEntry"]
+				>;
+				if (cache.current.has(id)) {
+					next.set(id, cache.current.get(id));
+					continue;
+				}
+				const page = await read
+					.entries({ minEntry: id, maxEntry: id, limit: 1 }, ctx)
+					.catch(() => undefined);
+				if (page?.items.length === 1) next.set(id, page.items[0]);
+			}
+			if (live) {
+				cache.current = next;
+				setEntries([...next.values()]);
+			}
+		});
+		return () => {
+			live = false;
+		};
+	}, [ids, read, receipts.overlap, session, owner]);
+
 	const action = useAction(board?.held);
 	const jobId =
 		me?.kind === "person" && completed
@@ -267,24 +314,16 @@ export function Conversation({
 					<p>Enable Coding to view this session.</p>
 				)}
 			</div>
-			{board &&
-				visit &&
-				summary?.main === ROOT_MAIN &&
-				board.held.data.controls.flatMap((c) =>
-					c.batches
-						.filter((b) => b.receipt?.session === session)
-						.map((b) => (
-							<ThreadReceipt
-								key={b.id}
-								frame={frame}
-								batch={b}
-								owner={c.owner}
-								data={board.held.data}
-								items={items}
-								visit={visit}
-							/>
-						)),
-				)}
+			{board && visit && ids && (
+				<ThreadReceipts
+					frame={frame}
+					data={board.held.data}
+					owner={owner}
+					session={session}
+					items={entries}
+					visit={visit}
+				/>
+			)}
 			{answer &&
 				reviewable &&
 				write &&

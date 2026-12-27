@@ -1,3 +1,4 @@
+import { useTabStrip } from "./threads/tab-strip.ts";
 import { groups, dateOf, dateLabel, threadList } from "./threads/list.ts";
 import { PlanReview } from "./plan-review.tsx";
 import {
@@ -38,7 +39,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Autonomy, Batches, useControl } from "./autonomy.tsx";
 import { Choice } from "./choice.tsx";
 import { standard, statuses } from "../../contract.ts";
-import { Memory, Schedules } from "./modules.tsx";
+import { Memory } from "./memory.tsx";
+import { Schedules } from "./schedules.tsx";
 import { PullPanel } from "./pull-panel.tsx";
 import { useThreadOverview } from "./threads/overview.ts";
 import { IconPicker, ProjectIcon } from "./components/project-icon.tsx";
@@ -338,26 +340,7 @@ export function ProjectBoard(props: Props) {
 	const overviewTab = ["Context", "Memory", "Scheduled tasks"].includes(tab)
 		? tab
 		: "Threads";
-	const tabStrip = useRef<HTMLDivElement>(null);
-	useLayoutEffect(() => {
-		const strip = tabStrip.current;
-		if (!strip || !visible) return;
-		function reveal() {
-			if (!strip) return;
-			const current = strip.querySelector<HTMLElement>(
-				'[aria-selected="true"]',
-			);
-			if (!current) return;
-			const view = strip.getBoundingClientRect(),
-				item = current.getBoundingClientRect();
-			if (item.right > view.right) strip.scrollLeft += item.right - view.right;
-			else if (item.left < view.left) strip.scrollLeft -= view.left - item.left;
-		}
-		reveal();
-		const resize = new ResizeObserver(reveal);
-		resize.observe(strip);
-		return () => resize.disconnect();
-	}, [overviewTab, visible, scheduleOpen]);
+	const tabStrip = useTabStrip(overviewTab, visible, scheduleOpen);
 	const tabMenu = useRef<HTMLButtonElement>(null);
 	const viewList = useRef<HTMLDivElement>(null);
 	useEffect(() => {
@@ -446,8 +429,11 @@ export function ProjectBoard(props: Props) {
 			confirm(false);
 		}
 		if (name === "Scheduled tasks") showSchedule(true);
+		const keepWorker =
+			selected &&
+			(name === "Context" || (tab === "Context" && name === "Threads"));
 		open(name);
-		pick("");
+		if (!keepWorker) pick("");
 		toggle(true);
 	};
 	const alerts = rules.enabled
@@ -498,7 +484,8 @@ export function ProjectBoard(props: Props) {
 		} catch {}
 	}
 	useLayoutEffect(() => {
-		if (tab !== "Threads") return;
+		if (tab !== "Threads" || (selected && selected === lastWorker.current))
+			return;
 		if (!selected && reportOrigin.current) {
 			const origin = reportOrigin.current;
 			reportOrigin.current = null;
@@ -931,7 +918,7 @@ export function ProjectBoard(props: Props) {
 						</div>
 					)}
 				</div>
-				{current && visible && tab === "Threads" && (
+				{current && visible && (tab === "Threads" || tab === "Context") && (
 					<aside
 						inert={settingsOpen}
 						onKeyDown={(e) => {
@@ -1388,8 +1375,7 @@ export function ProjectBoard(props: Props) {
 										value={name}
 										aria-label={name}
 										onClick={() => {
-											if (name === overviewTab && (selected || tab !== name))
-												display(name);
+											if (name === overviewTab && tab !== name) display(name);
 										}}
 									>
 										{name === "Threads" ? (

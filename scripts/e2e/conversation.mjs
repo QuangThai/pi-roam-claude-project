@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { atlas } from "./controls.mjs";
 
 async function approval() {
-	assert.equal(port, "8917");
+	assert.ok(["8917", "8918"].includes(port));
 	await run(async (p) => {
 		const errors = [];
 		p.on("pageerror", (e) => errors.push(e.message));
@@ -65,6 +65,16 @@ async function approval() {
 				.locator(".qp-worker-head")
 				.getByText("Inspect Cedar colors")
 				.waitFor();
+			const worker = p.locator(".qp-worker-pane");
+			const draft = worker.locator("[role=textbox]").first();
+			await draft.fill("Cedar unsent draft");
+			const original = await draft.elementHandle();
+			for (const name of ["Context", "Threads"]) {
+				await p.getByRole("tab", { name, exact: true }).click();
+				assert.ok(await original.evaluate((node) => node.isConnected));
+				assert.equal((await draft.innerText()).trim(), "Cedar unsent draft");
+			}
+			await draft.fill("");
 			await p.locator(".qp-worker-head button").first().click();
 			assert.equal(
 				await receipt
@@ -146,4 +156,64 @@ async function drafts() {
 		console.log("PASS coordinator and two worker drafts, no sends");
 	});
 }
-if (import.meta.main) await suite({ approval, drafts }, ["approval"]);
+async function history() {
+	assert.equal(port, "8918", "Use the disposable lab");
+	await run(async (p) => {
+		const click = (name) =>
+			p.getByRole("button", { name, exact: true }).first().click();
+		await click("New Coordinator project");
+		await click("New project");
+		await p.getByLabel("Project name").fill(`Cedar history ${Date.now()}`);
+		await click("Create project");
+		await click("Start coordinator");
+		const main = p.locator(".qp-main"),
+			box = main.locator("[role=textbox]").first();
+		await box.waitFor();
+		await click("Project settings");
+		await click("Environment");
+		await p
+			.getByRole("switch", { name: /Allow other projects to manage threads/ })
+			.check();
+		await click("Save settings");
+		const ask = async (text) => {
+			await box.fill(text);
+			await box.press("Enter");
+		};
+		await ask("Delegate two Cedar checks in parallel.");
+		await p
+			.getByRole("button", { name: "Approve and start", exact: true })
+			.first()
+			.click({ timeout: 40000 });
+		const link = main
+			.locator(".qp-receipt")
+			.getByRole("button", { name: "Inspect Cedar colors" });
+		await link.waitFor({ timeout: 60000 });
+		await main
+			.getByText("Consolidated Harbor evidence received.", { exact: true })
+			.first()
+			.waitFor();
+		await link.click();
+		await click("Thread controls");
+		await p.getByRole("menuitem", { name: "Rename", exact: true }).click();
+		await p
+			.getByRole("textbox", { name: "Rename thread" })
+			.fill("Review Cedar palette");
+		await click("Save name");
+		const head = p.locator(".qp-worker-head");
+		await head.getByText("Review Cedar palette", { exact: true }).waitFor();
+		await head.locator("button").first().click();
+		const replies = main.locator("[data-transcript-answer=final]");
+		for (let i = 1; i <= 11; i++) {
+			const count = await replies.count();
+			await ask(`Cedar sample note ${i}. Just acknowledge.`);
+			await replies.nth(count).waitFor({ timeout: 30000 });
+		}
+		await p.reload();
+		await link.click({ timeout: 30000 });
+		await head.getByText("Review Cedar palette", { exact: true }).waitFor();
+		console.log(
+			"PASS old report opens the renamed worker after eleven turns and reload",
+		);
+	});
+}
+if (import.meta.main) await suite({ approval, drafts, history }, ["approval"]);

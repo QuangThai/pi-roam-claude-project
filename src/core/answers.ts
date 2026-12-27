@@ -105,3 +105,7 @@ export function repositoryPath(path: string) {
 				),
 		);
 }
+
+export function needsReply(report: string) {
+	return /^(?:BLOCKED:|WAITING:)/im.test(report);
+}

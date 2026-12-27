@@ -23,7 +23,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { useRef, useState } from "react";
 import { Choice } from "../choice.tsx";
-import { Files } from "../modules.tsx";
+import { Files } from "../files.tsx";
 import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { type Props, none } from "../board-types.ts";
 

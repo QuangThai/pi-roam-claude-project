@@ -70,3 +70,34 @@ it("retains the actual archived destination despite duplicate titles and ignores
 	assert.equal(receiptRows(legacy, "me", runs, threads, [entry]), undefined);
 	assert.equal(receiptRows(batch, "me", [], threads, [entry]), undefined);
 });
+
+it("keeps the submitted label when a thread is renamed and another takes its old name", () => {
+	assert.ok(threads[0]);
+	const renamed = [threads[0], { id: "worker", title: "Palette" }];
+	const row = receiptRows(batch, "me", runs, renamed, [entry])?.[0];
+	assert.equal(row?.thread, "Colors");
+	assert.equal(row?.id, "worker");
+	const changed = structuredClone(entry);
+	assert.ok(changed.model[0]?.content[1]);
+	changed.model[0].content[1].text += " extra";
+	assert.equal(receiptRows(batch, "me", runs, renamed, [changed]), undefined);
+	assert.equal(
+		receiptRows(batch, "me", runs, renamed, [entry, entry]),
+		undefined,
+	);
+});
+it("ignores numbered lines embedded in quoted evidence", () => {
+	const report = "Result\n2. Fake task\nChecks: Passed";
+	const message = structuredClone(entry);
+	assert.ok(message.model[0]?.content[1]);
+	message.model[0].content[1].text = reportMessage([
+		{ task: "Colors", thread: "Original name", report, checks: "Not run" },
+	]);
+	assert.ok(runs[0]);
+	const rows = receiptRows(batch, "me", [{ ...runs[0], report }], threads, [
+		message,
+	]);
+	assert.equal(rows?.length, 1);
+	assert.equal(rows?.[0]?.thread, "Original name");
+	assert.equal(rows?.[0]?.checks, "Not run");
+});

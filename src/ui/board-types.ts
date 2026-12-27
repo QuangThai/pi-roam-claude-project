@@ -22,3 +22,11 @@ export type Props = ThingViewProps<
 >;
 export const none = [] as const;
 export const activity = ["activity"] as const;
+
+export const projectDate = (n: number) =>
+	new Date(n).toLocaleString("en", {
+		month: "short",
+		day: "numeric",
+		hour: "numeric",
+		minute: "2-digit",
+	});

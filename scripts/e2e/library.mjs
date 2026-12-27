@@ -504,9 +504,58 @@ async function largeBatch() {
 		);
 	});
 }
+async function pendingInput() {
+	assert.equal(port, "8918", "Use the disposable lab");
+	await run(async (p) => {
+		const click = (name) =>
+			p.getByRole("button", { name, exact: true }).first().click();
+		await click("New Coordinator project");
+		await click("New project");
+		await p.getByLabel("Project name").fill(`Cedar schedule ${Date.now()}`);
+		await click("Create project");
+		await click("Start coordinator");
+		await p.locator(".qp-main [role=textbox]").first().waitFor();
+		const schedules = async () => {
+			await p.getByLabel("New tab", { exact: true }).click();
+			await p
+				.getByRole("menuitem", { name: "Scheduled tasks", exact: true })
+				.click();
+		};
+		await schedules();
+		await click("New schedule");
+		const panel = p.locator(".qp-schedule-pane");
+		await panel.getByLabel("Name", { exact: true }).fill("Cedar input");
+		await panel.getByLabel("Task instructions").fill("Cedar pending input");
+		await click("Approve schedule");
+		await click("Run now");
+		await panel.getByText(/Waiting on you/).waitFor({ timeout: 45000 });
+		assert.equal(await panel.getByText(/Completed/).count(), 0);
+		await click("Open thread");
+		const body = p.locator(".qp-worker-pane");
+		await body
+			.getByText(/Which viewport/)
+			.first()
+			.waitFor();
+		const box = body.locator("[role=textbox]").first();
+		await box.fill("Check a 390px screen.");
+		await box.press("Enter");
+		await body
+			.getByText(/Checked the requested viewport/)
+			.first()
+			.waitFor({ timeout: 30000 });
+		await body.locator(".qp-worker-head button").first().click();
+		await p
+			.getByRole("tab", { name: "Scheduled", exact: true })
+			.or(p.getByRole("tab", { name: "Scheduled tasks", exact: true }))
+			.first()
+			.click();
+		await panel.getByText(/Completed/).waitFor({ timeout: 30000 });
+		await click("Delete");
+		console.log("PASS scheduled worker waits for a reply before completing");
+	});
+}
 if (import.meta.main)
-	await suite({ schedule, preferences, sources, draft, largeBatch }, [
-		"preferences",
-		"draft",
-		"schedule",
-	]);
+	await suite(
+		{ pendingInput, schedule, preferences, sources, draft, largeBatch },
+		["preferences", "draft", "schedule"],
+	);

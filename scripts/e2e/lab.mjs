@@ -81,7 +81,7 @@ else if (action === "project") {
 				`
  const last=JSON.stringify(context.messages.findLast(m=>m.role==="user"||m.role==="toolResult")??context.messages.at(-1))
  const destination=last.match(/LabTarget[0-9]+/)?.[0]
- const answer=last.includes("Delegate two Cedar checks")?"Suggested work:\\n1. Inspect Cedar colors\\n2. Check Cedar labels":
+ const answer=last.includes("Cedar pending input")?"WAITING: Which viewport?":last.includes("Delegate two Cedar checks")?"Suggested work:\\n1. Inspect Cedar colors\\n2. Check Cedar labels":
  last.includes("Repeat the colors check")?"ROUTE: Cedar colors | Verify the colors again":
  last.includes("[Workflow results]")?(last.includes("ORCHID-72")&&last.includes("DELTA-OK")?"Workflow verified end to end.":"Workflow incomplete."):
  last.includes("Report the result")&&last.includes("Verify upstream code")?(last.includes("ORCHID-72")?"DELTA-OK":"No upstream evidence"):

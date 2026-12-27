@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.1]
+
+- Keep verified reports linked after long conversations and thread renames.
+- Keep the worker session mounted when opening Context beside it.
+- Handle explicit requests for input consistently in scheduled and delegated work.
+- Share transcript observation across reports and avoid rescanning for streamed text.
+
 ## [0.17.0]
 
 - Open a thread directly from a verified coordinator report. Show the original message on demand and leave unmatched history untouched.

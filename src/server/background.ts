@@ -37,7 +37,7 @@ import {
 	scanRepository,
 } from "../core/actions.ts";
 import { submittedEntry } from "../core/receipts.ts";
-import { latestAnswer } from "../core/answers.ts";
+import { needsReply, latestAnswer } from "../core/answers.ts";
 import { Board, backgroundCommand, backgroundStatus } from "../../contract.ts";
 import {
 	matchThread,
@@ -248,6 +248,45 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 								"Repository overview unavailable. Check folder access.";
 						}
 					}
+					const collectReport = async (
+						session: Identity["session"],
+						id: string,
+						request: string,
+						answerAt: number,
+					) => {
+						const worker = withTicks(
+							await ctx.get(AgentConversation, {
+								session,
+								conversation: ROOT_MAIN,
+							}),
+							"read",
+						);
+						if (!worker) throw Error("Worker no longer readable");
+						const report = latestAnswer(
+							(await worker.entries({ limit: 24, order: "descending" }, ctx))
+								.items,
+						).slice(0, 12000);
+						if (!report.trim() || cancel.current) return;
+						if (needsReply(report)) {
+							const current = (
+								await until(write.threads, () => true, ctx)
+							).find((t) => t.id === id);
+							if (current && current.status !== "Waiting on you")
+								await write.setStatus({ id, status: "Waiting on you" }, ctx);
+							return;
+						}
+						await write.finish(
+							{
+								request,
+								state: "Reported",
+								report,
+								proof: { ...emptyProof, answerAt },
+							},
+							ctx,
+						);
+						await write.setStatus({ id, status: "Report received" }, ctx);
+						return report;
+					};
 					const tasks =
 						control?.batches.filter((b) => b.state === "Running") ?? [];
 					// Idle projects do not need a full thread or run history.
@@ -403,37 +442,13 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 									break;
 								}
 								if (state.answeredAt <= run.baseline) continue;
-								const worker = withTicks(
-									await ctx.get(AgentConversation, {
-										session,
-										conversation: ROOT_MAIN,
-									}),
-									"read",
+								const report = await collectReport(
+									session,
+									id,
+									request,
+									state.answeredAt,
 								);
-								if (!worker) throw Error("Worker no longer readable");
-								const report = latestAnswer(
-									(
-										await worker.entries(
-											{ limit: 24, order: "descending" },
-											ctx,
-										)
-									).items,
-								).slice(0, 12000);
-								if (!report.trim() || cancel.current) continue;
-								if (/^(?:BLOCKED:|WAITING:)/im.test(report)) {
-									await write.setStatus({ id, status: "Waiting on you" }, ctx);
-									continue;
-								}
-								await write.finish(
-									{
-										request,
-										state: "Reported",
-										report,
-										proof: { ...emptyProof, answerAt: state.answeredAt },
-									},
-									ctx,
-								);
-								await write.setStatus({ id, status: "Report received" }, ctx);
+								if (!report) continue;
 								const memory = report.match(/^MEMORY:\s*(.{1,1500})$/im)?.[1];
 								if (memory && control?.prefs.learn && (await memoryEnabled()))
 									await write.coordinate(
@@ -602,29 +617,10 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 									state.main !== ROOT_MAIN
 								)
 									continue;
-								const chat = withTicks(
-									await ctx.get(AgentConversation, {
-										session,
-										conversation: ROOT_MAIN,
-									}),
-									"read",
-								);
-								if (!chat) throw Error("Worker access required");
-								const report = latestAnswer(
-									(await chat.entries({ limit: 20, order: "descending" }, ctx))
-										.items,
-								).slice(0, 12000);
-								if (!report.trim()) continue;
-								await write.finish(
-									{
-										request,
-										state: "Reported",
-										report,
-										proof: { ...emptyProof, answerAt: state.answeredAt },
-									},
-									ctx,
-								);
-								await write.setStatus({ id, status: "Report received" }, ctx);
+								if (
+									!(await collectReport(session, id, request, state.answeredAt))
+								)
+									continue;
 							}
 							await write.editTask(
 								{
