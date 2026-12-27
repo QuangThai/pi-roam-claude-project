@@ -28,8 +28,17 @@ const shortDate = new Intl.DateTimeFormat("en", {
 });
 export const dateOf = (t: Pick<Row, "created" | "updated">) =>
 	t.updated || t.created;
-export const dateLabel = (n?: number) =>
-	n && Number.isFinite(new Date(n).getTime()) ? shortDate.format(n) : "Earlier";
+const longDate = new Intl.DateTimeFormat("en", {
+	year: "numeric",
+	month: "short",
+	day: "numeric",
+});
+export function dateLabel(n?: number, year = new Date().getFullYear()) {
+	if (!n) return "Earlier";
+	const date = new Date(n);
+	if (!Number.isFinite(date.getTime())) return "Earlier";
+	return (date.getFullYear() === year ? shortDate : longDate).format(date);
+}
 
 export function taskCounts(tasks: readonly Todo[]) {
 	const counts = new Map<string, { total: number; done: number }>();
@@ -85,12 +94,13 @@ export function threadList<T extends Row>(
 	const buckets = new Map<string, T[]>();
 	// A pinned thread still establishes its date group's position.
 	const labels = new Set<string>();
+	const year = new Date().getFullYear();
 	for (const row of ordered) {
 		const label =
 			groupBy === "None"
 				? "All threads"
 				: groupBy === "Date"
-					? dateLabel(dateOf(row))
+					? dateLabel(dateOf(row), year)
 					: row.label;
 		labels.add(label);
 		const key = pinned.has(row.id) ? "Pinned" : label;

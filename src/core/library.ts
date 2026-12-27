@@ -6,13 +6,29 @@ export function upcoming(
 ) {
 	if (interval === "Once") return 0;
 	const d = new Date(due);
-	if (!Number.isFinite(d.getTime())) throw Error("Invalid date.");
+	if (
+		!Number.isFinite(d.getTime()) ||
+		!Number.isFinite(new Date(now).getTime())
+	)
+		throw Error("Invalid date.");
+	// Jump by whole local calendar periods. Elapsed milliseconds alone drift at DST changes.
+	const period = interval === "Weekly" ? 7 : 1;
+	if (due < now) {
+		const localDay = (date: Date) =>
+			Math.floor(
+				(date.getTime() - date.getTimezoneOffset() * 60000) / 86400000,
+			);
+		const days = localDay(new Date(now)) - localDay(d);
+		const periods = Math.floor(days / period);
+		if (periods > 0) d.setDate(d.getDate() + periods * period);
+	}
 	while (
 		d.getTime() <= now ||
 		(interval === "Weekdays" && [0, 6].includes(d.getDay()))
 	) {
-		d.setDate(d.getDate() + (interval === "Weekly" ? 7 : 1));
+		d.setDate(d.getDate() + period);
 	}
+	if (!Number.isFinite(d.getTime())) throw Error("Invalid date.");
 	return d.getTime();
 }
 export function capture(text: string) {

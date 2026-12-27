@@ -47,7 +47,7 @@ it("searches pull numbers and titles without bypassing status filters", () => {
 	}
 });
 it("keeps date order when the first thread in a group is pinned", () => {
-	const day = new Date(2026, 1, 12, 12).getTime();
+	const day = new Date(new Date().getFullYear(), 1, 12, 12).getTime();
 	const result = threadList(
 		[
 			{ ...rows[0], created: day },
@@ -88,4 +88,20 @@ it("counts only thread tasks and separates completed items", () => {
 		{ id: "3", title: "C", thread: "b", state: "Done" },
 	]);
 	assert.deepEqual([...counts], [["b", { done: 1, total: 2 }]]);
+});
+
+it("separates the same local day in different years", () => {
+	const year = new Date().getFullYear();
+	const result = threadList(
+		[
+			{ ...rows[0], created: new Date(year - 1, 0, 10, 12).getTime() },
+			{ ...rows[1], created: new Date(year, 0, 10, 12).getTime() },
+		],
+		{ ...options, pins: [], groupBy: "Date" },
+	);
+	assert.deepEqual(result.visibleGroups, ["Jan 10", `Jan 10, ${year - 1}`]);
+	assert.deepEqual(
+		result.sequence.map((t) => t.id),
+		["b", "a"],
+	);
 });

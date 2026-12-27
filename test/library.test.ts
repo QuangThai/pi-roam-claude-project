@@ -108,3 +108,19 @@ it("enforces total storage across existing files and new uploads", () => {
 		/full/,
 	);
 });
+
+it("skips decades of missed periods and keeps the scheduled local time", () => {
+	const start = new Date(1980, 0, 7, 9, 30).getTime();
+	const monday = new Date(2026, 11, 28, 9, 30).getTime();
+	assert.equal(upcoming(start, "Daily", monday - 1), monday);
+	assert.equal(
+		upcoming(start, "Weekly", monday),
+		new Date(2027, 0, 4, 9, 30).getTime(),
+	);
+	assert.equal(
+		upcoming(start, "Weekdays", new Date(2026, 11, 25, 10).getTime()),
+		monday,
+	);
+	assert.equal(upcoming(monday, "Weekly", monday - 1), monday);
+	assert.throws(() => upcoming(start, "Daily", Infinity), /Invalid date/);
+});
