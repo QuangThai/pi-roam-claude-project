@@ -1,3 +1,4 @@
+import { poll } from "./poll.ts";
 import { Button, Input, TextArea } from "@earendil-works/elanor-react";
 import type { ThingId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, useAction, useLinks } from "@earendil-works/pi-roam/v1/web";
@@ -43,22 +44,17 @@ export function WorkflowPanel({
 				};
 			}) ?? [blank()],
 	);
-	const live = flows.some((r) => r.state === "Running");
+	const [revision, refresh] = useState(0);
 	useEffect(() => {
 		if (!write) return;
-		let on = true;
-		const load = () =>
-			sync.run(async (ctx) => {
-				const data = await write.workflowList({}, ctx);
-				if (on) set(data);
-			});
-		void load();
-		const timer = live ? setInterval(() => void load(), 2500) : undefined;
-		return () => {
-			on = false;
-			if (timer) clearInterval(timer);
-		};
-	}, [write, sync.run, live]);
+		return poll(
+			() => sync.run((ctx) => write.workflowList({}, ctx)),
+			(data) => {
+				set(data);
+				return data.some((r) => r.state === "Running") ? 2500 : 0;
+			},
+		);
+	}, [write, sync.run, revision]);
 	if (!write) return null;
 	const patch = (i: number, part: Partial<Row>) =>
 		change(jobs.map((j, n) => (n === i ? { ...j, ...part } : j)));
@@ -86,7 +82,7 @@ export function WorkflowPanel({
 				},
 				ctx,
 			);
-			set(await write.workflowList({}, ctx));
+			refresh((n) => n + 1);
 			ask("");
 			if (op === "Review") {
 				clear();

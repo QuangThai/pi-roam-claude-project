@@ -1,3 +1,4 @@
+import { poll } from "../poll.ts";
 import { Button } from "@earendil-works/elanor-react";
 import { ErrorLine, useAction } from "@earendil-works/pi-roam/v1/web";
 import { useCallback, useEffect, useState } from "react";
@@ -67,6 +68,31 @@ export function BackgroundSettings({ held }: { held: Props["held"] }) {
 		</section>
 	);
 }
+// Keep SDK pending-state renders out of the mail panel.
+function BackgroundMonitor({
+	held,
+	receive,
+}: {
+	held: Props["held"];
+	receive: (state: BackgroundStatus) => void;
+}) {
+	const { run, error } = useAction(held);
+	const write = held.can.write;
+	useEffect(() => {
+		if (!write) return;
+		let command: "Attach" | "Status" = "Attach";
+		return poll(
+			() => run((ctx) => write.background({ command }, ctx)),
+			(state) => {
+				command = "Status";
+				receive(state);
+				return 1500;
+			},
+		);
+	}, [write, run, receive]);
+	return <ErrorLine text={error} />;
+}
+
 export function useChatActions({
 	held,
 	open,
@@ -76,7 +102,6 @@ export function useChatActions({
 }) {
 	const write = held.can.write;
 	const action = useAction(held),
-		monitor = useAction(held),
 		status = useAction(held);
 	const [state, set] = useState<BackgroundStatus>();
 	const [installed, mark] = useState(false);
@@ -86,23 +111,18 @@ export function useChatActions({
 			mark(await write.enableActions({ checkOnly: true }, ctx)),
 		);
 	}, [open, write, status.run, installed]);
-	useEffect(() => {
-		if (!write) return;
-		let live = true;
-		const load = (command: "Attach" | "Status") =>
-			monitor.run(async (ctx) => {
-				const current = await write.background({ command }, ctx);
-				if (live) set(current);
-			});
-		void load("Attach");
-		const id = setInterval(() => {
-			void load("Status");
-		}, 1500);
-		return () => {
-			live = false;
-			clearInterval(id);
-		};
-	}, [write, monitor.run]);
+	const receive = useCallback((next: BackgroundStatus) => {
+		set((previous) =>
+			previous &&
+			previous.enabled === next.enabled &&
+			previous.working === next.working &&
+			previous.completed === next.completed &&
+			previous.notice === next.notice &&
+			JSON.stringify(previous.pending) === JSON.stringify(next.pending)
+				? previous
+				: next,
+		);
+	}, []);
 	const control = (command: "Pause" | "Resume" | "Cancel") =>
 		write &&
 		action.run(async (ctx) => set(await write.background({ command }, ctx)));
@@ -183,7 +203,8 @@ export function useChatActions({
 						)}
 					</output>
 				)}
-				<ErrorLine text={action.error || monitor.error} />
+				<BackgroundMonitor held={held} receive={receive} />
+				<ErrorLine text={action.error} />
 			</>
 		),
 	};

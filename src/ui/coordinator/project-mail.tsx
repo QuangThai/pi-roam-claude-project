@@ -1,3 +1,4 @@
+import { poll } from "../poll.ts";
 import { Button, IconButton, TextArea } from "@earendil-works/elanor-react";
 import {
 	CloseIcon,
@@ -158,31 +159,18 @@ export function ProjectMail({
 		held.data.config.revision,
 		refresh,
 	]);
-	const waiting = mail.filter((r) => r.status === "Waiting");
-	useEffect(() => notify(waiting.length > 0), [notify, waiting.length]);
-	const pendingIds = JSON.stringify(waiting.map((r) => r.request));
+	const waiting = mail.some((r) => r.status === "Waiting");
+	useEffect(() => notify(waiting), [notify, waiting]);
 	useEffect(() => {
 		if (!write) return;
-		let live = true;
-		const load = () =>
-			sync.run(async (ctx) => {
-				const rows = await write.inbox({}, ctx);
-				if (live) setMail(rows);
-			});
-		void load();
-		const ids = JSON.parse(pendingIds) as string[];
-		if (!ids.length)
-			return () => {
-				live = false;
-			};
-		const timer = setInterval(() => {
-			void load();
-		}, 2200);
-		return () => {
-			live = false;
-			clearInterval(timer);
-		};
-	}, [pendingIds, write, sync.run, refresh]);
+		return poll(
+			() => sync.run((ctx) => write.inbox({}, ctx)),
+			(rows) => {
+				setMail(rows);
+				return rows.some((r) => r.status === "Waiting") ? 2200 : 0;
+			},
+		);
+	}, [write, sync.run, refresh, open]);
 	if (!write) return null;
 	function submit(choice: "Allow once" | "Always allow" | "Send" | "Deny") {
 		if (
