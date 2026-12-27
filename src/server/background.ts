@@ -92,6 +92,11 @@ export const Runner = projectPlugin.local("runner", {
 function keyOf(k: Identity) {
 	return JSON.stringify([k.workspace, k.thing, k.person]);
 }
+function sameProject(a: Identity, b: Identity) {
+	return (
+		a.thing === b.thing && a.workspace === b.workspace && a.person === b.person
+	);
+}
 function blank(enabled = true) {
 	return { enabled, notice: "", working: "", completed: 0 };
 }
@@ -102,11 +107,11 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 
 		const busy = new Map<string, { current: boolean }>();
 		const progress = new Map<string, string>();
-		const backoff = new Map<string, number>();
+		const backoff = new Map<string, { until: number; delay: number }>();
 		const persist = async (job: Registration, ctx: Context) => {
 			const key = keyOf(job.key);
 			await data.change((draft) => {
-				const i = draft.jobs.findIndex((j) => keyOf(j.key) === key);
+				const i = draft.jobs.findIndex((j) => sameProject(j.key, job.key));
 				const current = draft.jobs[i];
 				if (
 					current?.state.enabled &&
@@ -124,7 +129,7 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 		) {
 			const key = keyOf(initial.key),
 				{ workspace, thing, session, person, signIn } = initial.key;
-			const job = structuredClone(initial);
+			const job = { ...initial, state: { ...initial.state } };
 			const identities = await context.get(SignIns, {});
 			// Re-resolve the original sign-in. Never execute as the server or a different identity.
 			const principal = await (async () => {
@@ -190,7 +195,8 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 					);
 					const location = locationTag(settings.repository, settings.isolate);
 					const current = control?.location === location;
-					const lib = await until(write.library, () => true, ctx);
+					const memoryEnabled = async () =>
+						(await until(write.library, () => true, ctx)).enabled;
 					if (
 						control &&
 						current &&
@@ -238,17 +244,24 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 								"Repository overview unavailable. Check folder access.";
 						}
 					}
-					const runList = await until(write.runs, () => true, ctx);
-					const threads = await until(write.threads, () => true, ctx);
 					const tasks =
 						control?.batches.filter((b) => b.state === "Running") ?? [];
+					// Idle projects do not need a full thread or run history.
+					const runList = tasks.length
+						? await until(write.runs, () => true, ctx)
+						: [];
+					const threads = tasks.length
+						? await until(write.threads, () => true, ctx)
+						: [];
+					const requests = new Map(
+						runList
+							.filter((r) => r.owner === person)
+							.map((r) => [r.request, r]),
+					);
+					const latest = new Map(runList.map((r) => [r.id, r]));
 					for (const b of tasks) {
 						if (cancel.current) return;
-						const rows = b.steps.map((s) =>
-							runList.find(
-								(r) => r.request === s.request && r.owner === person,
-							),
-						);
+						const rows = b.steps.map((step) => requests.get(step.request));
 						const block = (text: string) =>
 							write.coordinate({ op: "Blocked", id: b.id, text }, ctx);
 						if (location !== b.location) {
@@ -283,7 +296,7 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 								continue;
 							try {
 								if (!run) {
-									const prior = runList.filter((r) => r.id === id).at(-1);
+									const prior = latest.get(id);
 									if (
 										prior &&
 										(prior.state === "Queued" || prior.state === "Active")
@@ -418,7 +431,7 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 								);
 								await write.setStatus({ id, status: "Ready for review" }, ctx);
 								const memory = report.match(/^MEMORY:\s*(.{1,1500})$/im)?.[1];
-								if (memory && lib.enabled && control?.prefs.learn)
+								if (memory && control?.prefs.learn && (await memoryEnabled()))
 									await write.coordinate(
 										{
 											op: "Idea",
@@ -753,7 +766,7 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 							}
 							if (humanIntent(said)) {
 								const idea = answer.match(/^MEMORY:\s*(.{1,1500})$/im)?.[1];
-								if (idea && lib.enabled && control?.prefs.learn)
+								if (idea && control?.prefs.learn && (await memoryEnabled()))
 									await write.coordinate(
 										{
 											op: "Idea",
@@ -773,15 +786,19 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 								);
 								if (route?.[1] && route[2]) {
 									const title = route[1].trim().toLowerCase();
+									const available = await until(write.threads, () => true, ctx);
 									const matched = matchThread(
-										threads.filter(
+										available.filter(
 											(t) => !t.archived && t.status !== "Resolved",
 										),
 										title,
 									);
 									const dest = matched?.row;
 									const prior =
-										dest && runList.filter((r) => r.id === dest.id).at(-1);
+										dest &&
+										(await until(write.runs, () => true, ctx)).findLast(
+											(r) => r.id === dest.id,
+										);
 									if (prior?.state === "Active" || prior?.state === "Queued")
 										return;
 									if (dest && prior?.owner === person) {
@@ -1062,7 +1079,7 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 					if (
 						!job.state.enabled ||
 						busy.has(key) ||
-						(backoff.get(key) ?? 0) > Date.now()
+						(backoff.get(key)?.until ?? 0) > Date.now()
 					)
 						continue;
 					const flag = { current: false };
@@ -1071,7 +1088,12 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 						.then(
 							() => backoff.delete(key),
 							() => {
-								backoff.set(key, Date.now() + 15000);
+								if (flag.current || ctx.abortSignal?.aborted) return;
+								const delay = Math.min(
+									15000,
+									(backoff.get(key)?.delay ?? 900) * 2,
+								);
+								backoff.set(key, { delay, until: Date.now() + delay });
 								progress.set(key, "Waiting to reconnect…");
 							},
 						)
@@ -1086,8 +1108,8 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 		return {
 			control: async ({ key, command, stamp }, ctx) => {
 				const id = keyOf(key);
-				let job = (await until(data, () => true, ctx)).jobs.find(
-					(j) => keyOf(j.key) === id,
+				let job = (await until(data, () => true, ctx)).jobs.find((j) =>
+					sameProject(j.key, key),
 				);
 				if (command === "Status")
 					return job
@@ -1119,7 +1141,10 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 				} else job = { key, stamp, state: blank(command !== "Pause") };
 				const next = job;
 				await data.change((draft) => {
-					draft.jobs = [...draft.jobs.filter((j) => keyOf(j.key) !== id), next];
+					draft.jobs = [
+						...draft.jobs.filter((j) => !sameProject(j.key, key)),
+						next,
+					];
 				}, ctx);
 				return next.state;
 			},
