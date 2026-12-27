@@ -30,13 +30,14 @@ function SessionProgress({ session }: { session: SessionId }) {
 		</small>
 	);
 }
-// Pi Roam lists initially follow the tail. Restore an earlier reading position
-// only inside this mounted session frame, after the host has rendered its entries.
-export function ThreadCount({ tasks, id }: { tasks: Todo[]; id: string }) {
-	const list = tasks.filter((t) => t.thread === id);
-	return list.length ? (
+export function ThreadCount({
+	count,
+}: {
+	count?: { done: number; total: number };
+}) {
+	return count ? (
 		<small title="Completed tasks">
-			{list.filter((t) => t.state === "Done").length}/{list.length}
+			{count.done}/{count.total}
 		</small>
 	) : null;
 }

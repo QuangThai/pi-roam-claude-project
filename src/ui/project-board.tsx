@@ -1,3 +1,4 @@
+import { groups, dateOf, dateLabel, threadList } from "./threads/list.ts";
 import { PlanReview } from "./plan-review.tsx";
 import {
 	Button,
@@ -31,16 +32,15 @@ import {
 	createPortal,
 	useLinks,
 	useThings,
-	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Autonomy, Batches, useControl } from "./autonomy.tsx";
 import { Choice } from "./choice.tsx";
 import { standard, statuses } from "../../contract.ts";
 import { Memory, Schedules } from "./modules.tsx";
 import { PullPanel } from "./pull-panel.tsx";
-import { pullGroup } from "../core/pulls.ts";
+import { useThreadOverview } from "./threads/overview.ts";
 import { IconPicker, ProjectIcon } from "./components/project-icon.tsx";
 import {
 	browse,
@@ -50,7 +50,7 @@ import {
 } from "./library/navigation.ts";
 import { WorktreeReview } from "./review.tsx";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
-import type { SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
+
 import { Conversation } from "./conversation.tsx";
 import {
 	firstOffered,
@@ -72,13 +72,21 @@ import { ProjectPreferences } from "./project-preferences.tsx";
 
 export function ProjectBoard(props: Props) {
 	const { held, workspace, thing } = props;
-	const { links, config } = held.data;
-	const threads = held.data.threads.filter((t) => !t.archived);
+	const { config, runs } = held.data;
+	const {
+		make,
+		threads,
+		threadIds,
+		sessions,
+		latest,
+		targets,
+		counts,
+		annotated,
+		coordinatorAttention,
+	} = useThreadOverview(props);
 	const navigate = useLinks();
 	const write = held.can.write;
 	const action = useAction(held);
-	const parent = useWorkspace(workspace, ["children"] as const);
-	const make = parent.kind === "ready" ? parent.held.can.make : undefined;
 	const offered = useSessionModels(workspace, "new");
 	const models = offered.kind === "ready" ? offered.rows : undefined;
 	const nearest = useNearestDefaults(workspace);
@@ -87,13 +95,6 @@ export function ProjectBoard(props: Props) {
 			? (nearest.defaults?.model ?? firstOffered(models))
 			: null;
 	const [route, routeTo] = useState({ id: "", message: "", request: "" });
-	const targets = threads.filter(
-		(t) =>
-			t.status !== "Resolved" &&
-			held.data.runs.some(
-				(r) => r.id === t.id && r.state === "Active" && r.baseline >= 0,
-			),
-	);
 	const positions = useRef(new Map<SessionId, number>());
 	const [draft, edit] = useState("");
 	const [query, search] = useState("");
@@ -227,11 +228,13 @@ export function ProjectBoard(props: Props) {
 	const returnPosition = useRef(0);
 	const closedGroups = useRef(new Set<string>());
 
-	const reports = held.data.runs.filter(
-		(r) =>
-			r.report &&
-			threads.some((t) => t.id === r.id) &&
-			(!selected || r.id === selected),
+	const reports = useMemo(
+		() =>
+			runs.filter(
+				(r) =>
+					r.report && threadIds.has(r.id) && (!selected || r.id === selected),
+			),
+		[runs, threadIds, selected],
 	);
 	const replies = useRef(
 		new Map<string, { message: string; request: string }>(),
@@ -281,10 +284,7 @@ export function ProjectBoard(props: Props) {
 		const key = title.trim();
 		const pending = batch
 			? threads.find(
-					(t) =>
-						t.title === key &&
-						t.status === "Open" &&
-						!links.some((l) => l.id === t.id),
+					(t) => t.title === key && t.status === "Open" && !sessions.has(t.id),
 				)
 			: undefined;
 		const id = batchIds.current.get(key) ?? pending?.id ?? crypto.randomUUID();
@@ -370,7 +370,7 @@ export function ProjectBoard(props: Props) {
 		);
 	}
 	const [options, showOptions] = useState(false);
-	const session = (id: string) => links.find((l) => l.id === id)?.session;
+	const session = (id: string) => sessions.get(id);
 	const [mailView, setMailView] = useState<"messages" | "workflows" | null>(
 		null,
 	);
@@ -446,53 +446,6 @@ export function ProjectBoard(props: Props) {
 		pick("");
 		toggle(true);
 	};
-	const groups = [
-		"Waiting on you",
-		"Failed",
-		"Ready for review",
-		"Working",
-		"Landing",
-		"Queued",
-		"Stopped",
-		"Idle",
-		"Open",
-		"Resolved",
-	];
-	const presence = new Map(
-		(parent.kind === "ready" ? parent.held.data.children.rows : []).map(
-			(child) => [child.workspace, child.presence],
-		),
-	);
-	const latest = new Map(held.data.runs.map((run) => [run.id, run]));
-	const annotated = threads.map((t) => {
-		const bound = session(t.id);
-		const child = bound ? presence.get(bound) : undefined;
-		const activity = child?.kind === "present" ? child : undefined;
-		const run = latest.get(t.id);
-		const state = activity?.summary as SessionSummary | null;
-		const pull = held.data.pulls.find((p) => p.id === t.id);
-		let label: string = t.status;
-		if (activity?.attention === "needs-you") label = "Waiting on you";
-		else if (state?.run === "busy" || activity?.attention === "working")
-			label = "Working";
-		else if (t.status !== "Resolved") {
-			if (run?.state === "Queued") label = "Queued";
-			else if (activity?.attention === "failed" || state?.run === "failed")
-				label = "Failed";
-			else if (state?.run === "stopped") label = "Stopped";
-			else if (pull && t.status !== "Waiting on you" && pullGroup(pull))
-				label = pullGroup(pull);
-			else if (t.status === "Open" && state?.run === "idle") label = "Idle";
-		}
-		return {
-			...t,
-			pull,
-			label,
-			running: state?.run === "busy" || activity?.attention === "working",
-			updated: activity?.touchedAt,
-		};
-	});
-	const coordinatorAttention = active ? presence.get(active) : undefined;
 	const alerts = rules.enabled
 		? Number(
 				rules.coordinator &&
@@ -557,45 +510,17 @@ export function ProjectBoard(props: Props) {
 				?.focus({ preventScroll: true });
 		lastWorker.current = selected;
 	}, [selected, tab]);
-	const rows = annotated.filter(
-		(t) =>
-			[t.title, t.pull?.title, t.pull ? `#${t.pull.number}` : ""]
-				.join(" ")
-				.toLowerCase()
-				.includes(query.trim().toLowerCase()) &&
-			(!filter || filter === t.label),
-	);
-	const dateOf = (t: (typeof rows)[number]) => t.updated || t.created;
-	const dateLabel = (n?: number) =>
-		n
-			? new Date(n).toLocaleDateString("en", { month: "short", day: "numeric" })
-			: "Earlier";
-	const ordered = [...rows]
-		.reverse()
-		.sort((a, b) =>
-			sortBy === "Name"
-				? a.title.localeCompare(b.title)
-				: sortBy === "Last activity"
-					? (dateOf(b) ?? 0) - (dateOf(a) ?? 0)
-					: (b.created ?? 0) - (a.created ?? 0),
-		);
-	const groupOf = (t: (typeof rows)[number]) =>
-		groupBy === "None"
-			? "All threads"
-			: groupBy === "Date"
-				? dateLabel(dateOf(t))
-				: t.label;
-	const headings = [
-		"Pinned",
-		...(groupBy === "Status" ? groups : [...new Set(ordered.map(groupOf))]),
-	];
-	const rank = (name: string) => {
-		const index = groupOrder.indexOf(name);
-		return index < 0 ? groupOrder.length : index;
-	};
-	if (groupBy === "Status") headings.sort((a, b) => rank(a) - rank(b));
-	const visibleGroups = headings.filter((name) =>
-		ordered.some((t) => (pins.includes(t.id) ? "Pinned" : groupOf(t)) === name),
+	const { headings, visibleGroups, buckets, sequence } = useMemo(
+		() =>
+			threadList(annotated, {
+				query,
+				filter,
+				sortBy,
+				groupBy,
+				groupOrder,
+				pins,
+			}),
+		[annotated, query, filter, sortBy, groupBy, groupOrder, pins],
 	);
 	function moveGroup(name: string, to: string) {
 		if (
@@ -613,11 +538,6 @@ export function ProjectBoard(props: Props) {
 		view(groupBy, sortBy, showTasks, next);
 		announce([name, "moved", from < end ? "below" : "above", to].join(" "));
 	}
-	const sequence = headings.flatMap((name) =>
-		ordered.filter(
-			(t) => (pins.includes(t.id) ? "Pinned" : groupOf(t)) === name,
-		),
-	);
 	const position = sequence.findIndex((t) => t.id === selected);
 	function jump(step: number) {
 		pop("");
@@ -1281,7 +1201,7 @@ export function ProjectBoard(props: Props) {
 							{worker ? (
 								<>
 									<Assignment
-										key={`assignment-${worker}-${held.data.runs.filter((r) => r.id === selected).at(-1)?.request}`}
+										key={`assignment-${worker}-${latest.get(selected)?.request}`}
 										coordinator={active}
 										held={held}
 										id={selected}
@@ -1947,7 +1867,7 @@ export function ProjectBoard(props: Props) {
 											{filter} ×
 										</Button>
 									)}
-									{!rows.length && (
+									{!sequence.length && (
 										<div className="qp-no-results">
 											<p>
 												{threads.length
@@ -1971,12 +1891,8 @@ export function ProjectBoard(props: Props) {
 											)}
 										</div>
 									)}
-									{headings.map((status) => {
-										const group = ordered.filter(
-											(t) =>
-												(pins.includes(t.id) ? "Pinned" : groupOf(t)) ===
-												status,
-										);
+									{visibleGroups.map((status) => {
+										const group = buckets.get(status) ?? [];
 										return (
 											group.length > 0 && (
 												<details
@@ -2078,10 +1994,7 @@ export function ProjectBoard(props: Props) {
 																{t.running && (
 																	<small className="qp-live">Running</small>
 																)}
-																<ThreadCount
-																	tasks={held.data.todos}
-																	id={t.id}
-																/>
+																<ThreadCount count={counts.get(t.id)} />
 																{dateOf(t) && (
 																	<small
 																		title={new Date(
