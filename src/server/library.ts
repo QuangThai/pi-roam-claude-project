@@ -12,7 +12,7 @@ import {
 	locationTag,
 	memoryText,
 	upcoming,
-	validAssetPath,
+	uploadIssue,
 } from "../core/library.ts";
 import type { ProjectContext, ProjectMethods } from "./context.ts";
 
@@ -124,34 +124,11 @@ export function libraryMethods({
 					throw invalid("args", "Empty this folder before removing it.");
 				if (op === "Remove")
 					return { ...l, files: l.files.filter((f) => f.id !== id) };
-				if (
-					!file ||
-					file.id !== id ||
-					!validAssetPath(file.path) ||
-					(file.kind === "Folder" && !!file.content) ||
-					l.files.some(
-						(entry) =>
-							(entry.kind !== "Folder" &&
-								file.path.startsWith(`${entry.path}/`)) ||
-							(file.kind !== "Folder" &&
-								entry.path.startsWith(`${file.path}/`)),
-					) ||
-					l.files.some((f) => f.path === file.path || f.id === id)
-				)
+				if (!file || file.id !== id)
 					throw invalid("args", "Use a unique relative file path.");
-				if (
-					(file.kind === "Image" &&
-						!/^image\/(png|jpeg|gif|webp)$/.test(file.mime)) ||
-					(["Binary", "Image"].includes(file.kind) &&
-						!/^[A-Za-z0-9+/]*={0,2}$/.test(file.content))
-				)
-					throw invalid("args", "Invalid file format.");
+				const issue = uploadIssue(l.files, [file]);
+				if (issue) throw invalid("args", issue);
 				const files = [...l.files, { ...file, at: Date.now() }];
-				if (
-					files.length > 100 ||
-					files.reduce((n, f) => n + f.content.length, 0) > 6000000
-				)
-					throw invalid("args", "Project storage is full.");
 				return { ...l, files };
 			}, ctx);
 			if (["Remember", "Revise", "Forget", "Enabled"].includes(op)) {

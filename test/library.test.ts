@@ -6,6 +6,7 @@ import {
 	memoryText,
 	upcoming,
 	validAssetPath,
+	uploadIssue,
 } from "../src/core/library.ts";
 
 it("skips missed occurrences and retains local wall time", () => {
@@ -50,4 +51,60 @@ it("validates a Drive folder before attaching a project reference", () => {
 		assert.throws(() => resourceUrl(url, "Drive folder"));
 	const url = "https://drive.google.com/drive/u/0/folders/demo_1-2?usp=sharing";
 	assert.equal(resourceUrl(url, "Drive folder"), url);
+});
+
+const asset = (
+	path: string,
+	content = "",
+	kind: "Text" | "Folder" | "Image" | "Binary" = "Text",
+) => ({ id: path, path, content, kind, mime: "", at: 0, pinned: false });
+
+it("checks ancestor paths in both upload orders and accepts explicit folders", () => {
+	const nested = asset("docs/a/notes.md"),
+		parent = asset("docs"),
+		folder = asset("docs", "", "Folder");
+	for (const pair of [
+		[nested, parent],
+		[parent, nested],
+		[nested, nested],
+		[nested, { ...parent, path: "other", id: nested.id }],
+	]) {
+		assert.match(uploadIssue([], pair) ?? "", /unique/);
+		assert.match(uploadIssue(pair.slice(0, 1), pair.slice(1)) ?? "", /unique/);
+	}
+	assert.equal(uploadIssue([nested], [folder]), undefined);
+	assert.equal(uploadIssue([folder], [nested]), undefined);
+});
+it("rejects malformed uploads without blocking valid files in an older project", () => {
+	for (const content of [
+		"a",
+		"a=",
+		"a==",
+		"==",
+		"x=== ",
+		"ab==cd",
+		"aa= ",
+		"abcd=",
+	]) {
+		const file = asset("invalid", content, "Binary");
+		assert.match(uploadIssue([], [file]) ?? "", /format/);
+		assert.equal(uploadIssue([file], [asset("notes")]), undefined);
+	}
+	for (const content of ["", "YQ", "YQ==", "YWI", "YWI=", "YWJj"])
+		assert.equal(uploadIssue([], [asset("ok", content, "Binary")]), undefined);
+	assert.match(
+		uploadIssue([], [asset("image", "YQ==", "Image")]) ?? "",
+		/format/,
+	);
+});
+it("enforces total storage across existing files and new uploads", () => {
+	const files = Array.from({ length: 100 }, (_, i) =>
+		asset(String(i), "x".repeat(60000)),
+	);
+	assert.equal(uploadIssue([], files), undefined);
+	assert.match(uploadIssue(files, [asset("extra")]) ?? "", /full/);
+	assert.match(
+		uploadIssue(files.slice(1), [asset("extra", "a".repeat(60001))]) ?? "",
+		/full/,
+	);
 });

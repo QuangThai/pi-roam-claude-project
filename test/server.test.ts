@@ -176,6 +176,23 @@ it("keeps threads per board, deduplicates requests and restricts updates to edit
 				pinned: false,
 			};
 			await ref.editLibrary({ op: "Upload", id: folder.id, file: folder }, ctx);
+			const binary = {
+				...folder,
+				id: "binary",
+				path: "Notes/sample.bin",
+				kind: "Binary" as const,
+				content: "AA=",
+			};
+			await assert.rejects(
+				ref.editLibrary({ op: "Upload", id: binary.id, file: binary }, ctx),
+				/Invalid file format/,
+			);
+			// A failed upload must leave the ID and path available for a retry.
+			await ref.editLibrary(
+				{ op: "Upload", id: binary.id, file: { ...binary, content: "AA==" } },
+				ctx,
+			);
+			await ref.editLibrary({ op: "Remove", id: binary.id }, ctx);
 			await ref.editLibrary(
 				{
 					op: "Upload",

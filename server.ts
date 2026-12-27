@@ -11,7 +11,7 @@ import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { serveBackground } from "./src/server/background.ts";
 import { Board, type resources } from "./contract.ts";
-import { validAssetPath } from "./src/core/library.ts";
+import { uploadIssue } from "./src/core/library.ts";
 import {
 	letters,
 	trust,
@@ -88,26 +88,10 @@ export default defineFacet((host) => {
 
 			if (input.files?.length) {
 				const files = input.files;
-				if (
-					files.length > 100 ||
-					files.reduce((n, f) => n + f.content.length, 0) > 6000000 ||
-					new Set(files.map((f) => f.id)).size !== files.length ||
-					new Set(files.map((f) => f.path)).size !== files.length ||
-					files.some(
-						(f) =>
-							!validAssetPath(f.path) ||
-							f.kind === "Folder" ||
-							files.some((other) => other.path.startsWith(`${f.path}/`)) ||
-							(f.kind === "Image" &&
-								!/^image\/(png|jpeg|gif|webp)$/.test(f.mime)) ||
-							(["Binary", "Image"].includes(f.kind) &&
-								!/^[A-Za-z0-9+/]*={0,2}$/.test(f.content)),
-					)
-				)
-					throw invalid(
-						"args",
-						"Check file types, unique paths and storage limits.",
-					);
+				if (files.some((file) => file.kind === "Folder"))
+					throw invalid("args", "Choose files to add to the project.");
+				const issue = uploadIssue([], files);
+				if (issue) throw invalid("args", issue);
 				await storage.start(
 					thing,
 					{
