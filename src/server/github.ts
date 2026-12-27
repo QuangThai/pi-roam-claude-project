@@ -1,6 +1,6 @@
 import { type Context, invalid } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/server";
-import type { RawPR } from "./pulls.ts";
+import type { RawPR } from "../core/pulls.ts";
 
 const query = `query($owner:String!,$name:String!,$num:Int!){repository(owner:$owner,name:$name){pullRequest(number:$num){
 number title state isDraft headRefOid baseRefOid headRefName baseRefName mergeable isInMergeQueue autoMergeRequest{enabledAt} reviewDecision changedFiles additions deletions

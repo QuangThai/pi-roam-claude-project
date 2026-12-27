@@ -10,7 +10,7 @@ import {
 	planLines,
 	profileOf,
 	scheduleProposal,
-} from "../coordination.ts";
+} from "../src/core/coordination.ts";
 
 it("assigns stable keys and only earlier dependencies", () => {
 	const response = "TASK: UI\nTASK: API\nTASK: [after 1,2] Summarize";

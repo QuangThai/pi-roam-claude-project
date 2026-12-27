@@ -1,4 +1,4 @@
-import type { Library, Timer } from "./contract.ts";
+import type { Library, Timer } from "../../contract.ts";
 export function upcoming(
 	due: number,
 	interval: Timer["plan"]["interval"],

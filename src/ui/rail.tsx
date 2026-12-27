@@ -138,11 +138,11 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { resourceUrl } from "./library.ts";
-import { messages, projectPlugin } from "./plugin.ts";
+import { resourceUrl } from "../core/library.ts";
+import { messages, projectPlugin } from "../../plugin.ts";
 export const ProjectsApp = projectPlugin.app("projects");
 
-import { type Asset, Board } from "./contract.ts";
+import { type Asset, Board } from "../../contract.ts";
 import { projectFile } from "./modules.tsx";
 
 const read = ["info", "children"] as const;

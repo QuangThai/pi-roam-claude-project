@@ -6,7 +6,7 @@ import {
 	memoryText,
 	upcoming,
 	validAssetPath,
-} from "../library.ts";
+} from "../src/core/library.ts";
 
 it("skips missed occurrences and retains local wall time", () => {
 	const fri = new Date(2026, 11, 25, 9).getTime(),

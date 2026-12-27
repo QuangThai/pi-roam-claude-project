@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { locationTag } from "../library.ts";
-import { cleanPath, overlap, overlappingHunks } from "../worktrees.ts";
+import { locationTag } from "../src/core/library.ts";
+import { cleanPath, overlap, overlappingHunks } from "../src/server/worktrees.ts";
 
 it("matches Git paths on Windows and keeps POSIX case", () => {
 	assert.equal(cleanPath("d:\\Repo Space\\"), "D:/Repo Space");

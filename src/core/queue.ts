@@ -1,4 +1,4 @@
-import type { Runs } from "./contract.ts";
+import type { Runs } from "../../contract.ts";
 export const emptyProof: Runs[number]["proof"] = {
 	checks: "Not run",
 	files: "",

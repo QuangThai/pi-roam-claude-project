@@ -1,4 +1,4 @@
-import type { JobInput, Workflow } from "./contract.ts";
+import type { JobInput, Workflow } from "../../contract.ts";
 export function validJobs(jobs: JobInput[]) {
 	return (
 		jobs.length > 0 &&

@@ -1,7 +1,7 @@
 import type { Context, ThingId } from "@earendil-works/pi-roam/v1";
 import { INPUT_ENTRY, inputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import { latestAnswer } from "./answers.ts";
-import type { FilePage } from "./contract.ts";
+import type { FilePage } from "../../contract.ts";
 import { protocol } from "./coordination.ts";
 import { workflowGuide } from "./workflow.ts";
 

@@ -41,14 +41,14 @@ import {
 	type SessionSummary,
 	SessionWorkspace,
 } from "@earendil-works/pi-roam/v1/sessions";
-import { actionGuide } from "./actions.ts";
+import { actionGuide } from "./src/core/actions.ts";
 import {
 	exchangeAnswer,
 	latestAnswer,
 	repositoryPath,
 	sessionName,
-} from "./answers.ts";
-import { Runner, serveBackground } from "./background.ts";
+} from "./src/core/answers.ts";
+import { Runner, serveBackground } from "./src/server/background.ts";
 import {
 	type Batch,
 	Board,
@@ -75,19 +75,19 @@ import {
 	workflows,
 	worktrees,
 } from "./contract.ts";
-import { github } from "./github.ts";
+import { github } from "./src/server/github.ts";
 import {
 	locationTag,
 	resourceUrl,
 	memoryText,
 	upcoming,
 	validAssetPath,
-} from "./library.ts";
+} from "./src/core/library.ts";
 import { projectPlugin } from "./plugin.ts";
-import { originRepo, prLink, pullNumber, snapshot } from "./pulls.ts";
-import { emptyProof, enqueue, finish, schedule } from "./queue.ts";
-import { evidence, validJobs, workflowSummary } from "./workflow.ts";
-import { repositoryGit } from "./worktrees.ts";
+import { originRepo, prLink, pullNumber, snapshot } from "./src/core/pulls.ts";
+import { emptyProof, enqueue, finish, schedule } from "./src/core/queue.ts";
+import { evidence, validJobs, workflowSummary } from "./src/core/workflow.ts";
+import { repositoryGit } from "./src/server/worktrees.ts";
 
 function sameFolder(a?: Location, b?: Location) {
 	return a?.machine === b?.machine && a?.folder === b?.folder;

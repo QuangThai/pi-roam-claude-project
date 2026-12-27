@@ -1,5 +1,21 @@
 # Pi Roam Project · Technical architecture
 
+## Repository layout
+
+The root contains Pi's plugin, contract, server and web entry points. The public contract stays available at `pi-roam-project/contract`.
+
+| Directory | Responsibility |
+| --- | --- |
+| `src/core/` | Scheduling, routing, validation, project data and pull request state |
+| `src/server/` | Background execution, GitHub access and Git worktrees |
+| `src/ui/` | Conversation, navigation, forms, panels and shared styles |
+| `test/` | Unit, integration and SDK page tests |
+| `scripts/` | Development tools, isolated labs and browser tests |
+| `prototype/` | Standalone design study with its own asset licenses |
+
+From the repository root, run `npm ci`, `npm run check`, `npm run lint` and `npm test`. See [Testing](TESTING.md) for the browser fixtures.
+
+
 ## 0.16.0 · Conversation review
 
 The native SessionFrame and per-session scroll restoration live in conversation.tsx. The visible proposal is selected by signed-in owner and the same answer timestamp used for server job IDs. The host continues to own the transcript and answer footer. Matching the final answer and every proposed step is required before hiding the corresponding proposed row in Threads. Leaving the answer without a mounted control restores the Threads fallback. Other jobs are unaffected.

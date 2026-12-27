@@ -7,8 +7,8 @@ import {
 	proposals,
 	routing,
 	sessionName,
-} from "../answers.ts";
-import { enqueue, finish, schedule } from "../queue.ts";
+} from "../src/core/answers.ts";
+import { enqueue, finish, schedule } from "../src/core/queue.ts";
 
 it("admits two, queues in order, deduplicates and rejects stale cancellation", () => {
 	let r = enqueue([], "a", "one", 2);
@@ -99,7 +99,7 @@ it("returns only a final answer for the matching request", () => {
 	);
 });
 
-import { repositoryPath } from "../answers.ts";
+import { repositoryPath } from "../src/core/answers.ts";
 
 it("restricts cross-project paths to checkout files", () => {
 	for (const path of ["", "src/App.tsx", "a b/read.md"])

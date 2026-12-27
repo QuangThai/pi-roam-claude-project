@@ -1,6 +1,8 @@
 # Installation on Windows
 
-Use Node 26.15.1 or compatible newer Node with Pi Roam 1.11.0. The tested archive is dist/pi-roam-project-0.16.0.tgz. SHA-256 is EF12A065A5924599F64297B01C909C74A212E588913C5577B14BA32AFD7470EA.
+Use Node 26.15.1 or compatible newer Node with Pi Roam 1.11.0. The original 0.16.0 archive predates the source reorganization. Its SHA-256 is EF12A065A5924599F64297B01C909C74A212E588913C5577B14BA32AFD7470EA.
+
+For a new source checkout, use the [quick start](../README.md). To build a local archive, run `npm pack --ignore-scripts --pack-destination dist` after creating the dist directory. Keep the entire src directory when copying a package.
 
 1. Extract the archive with tar -xf. Inspect the package directory. It contains plugin.json and the native source files.
 2. Identify the target Pi using pi-roam paths with an explicit --pi name or --dir path. Avoid accidentally targeting the default Pi.

@@ -8,7 +8,7 @@ import {
 	type RawPR,
 	safeCheck,
 	snapshot,
-} from "../pulls.ts";
+} from "../src/core/pulls.ts";
 
 const key = {
 	repo: "cli/cli",

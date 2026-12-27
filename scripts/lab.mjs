@@ -21,7 +21,7 @@ else if(action==='project'){
  mkdirSync(project,{recursive:true})
  for(const file of [...pkg.files,'package.json']){
  if(!/^[a-zA-Z0-9.-]+$/.test(file)||file.startsWith('.'))throw Error('Unexpected file')
- cpSync(join(root,file),join(project,file))
+ cpSync(join(root,file),join(project,file),{recursive:file==="src"})
  }
 }else if(action==='theme'){
  const root='../pi-roam-theme'

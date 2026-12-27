@@ -1,4 +1,4 @@
-import type { Pull } from "./contract.ts";
+import type { Pull } from "../../contract.ts";
 export function originRepo(url: string) {
 	const match =
 		/^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([a-z0-9-]+\/[a-z0-9_.-]+?)\/?$/i.exec(

@@ -1,4 +1,4 @@
-import { PlanReview } from "./plan-review.tsx";
+import { PlanReview } from "./src/ui/plan-review.tsx";
 import {
 	Button,
 	Checkbox,
@@ -56,10 +56,10 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { scanRepository } from "./actions.ts";
-import { latestAnswer, projectRequest } from "./answers.ts";
-import { Autonomy, Batches, useControl } from "./autonomy.tsx";
-import { Choice, projectOptions } from "./choice.tsx";
+import { scanRepository } from "./src/core/actions.ts";
+import { latestAnswer, projectRequest } from "./src/core/answers.ts";
+import { Autonomy, Batches, useControl } from "./src/ui/autonomy.tsx";
+import { Choice, projectOptions } from "./src/ui/choice.tsx";
 import {
 	type BackgroundStatus,
 	Board,
@@ -73,11 +73,11 @@ import {
 	type Todo,
 	type UsageRow,
 } from "./contract.ts";
-import { Files, Memory, Schedules } from "./modules.tsx";
+import { Files, Memory, Schedules } from "./src/ui/modules.tsx";
 import { messages, projectPlugin } from "./plugin.ts";
-import { PullPanel } from "./pull-panel.tsx";
-import { pullGroup } from "./pulls.ts";
-import { emptyProof } from "./queue.ts";
+import { PullPanel } from "./src/ui/pull-panel.tsx";
+import { pullGroup } from "./src/core/pulls.ts";
+import { emptyProof } from "./src/core/queue.ts";
 import {
 	CoordinatorRail,
 	IconPicker,
@@ -90,11 +90,11 @@ import {
 	projectRow,
 	projectScope,
 	storeProject,
-} from "./rail.tsx";
-import { WorktreeReview } from "./review.tsx";
-import { workflowRequest } from "./workflow.ts";
-import { WorkflowPanel } from "./workflow-panel.tsx";
-import "./board.css";
+} from "./src/ui/rail.tsx";
+import { WorktreeReview } from "./src/ui/review.tsx";
+import { workflowRequest } from "./src/core/workflow.ts";
+import { WorkflowPanel } from "./src/ui/workflow-panel.tsx";
+import "./src/ui/board.css";
 
 export default defineFacet((_host, self) => {
 	pageHold(self, LibraryHost);
@@ -163,7 +163,7 @@ import {
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 
-import { Conversation } from "./conversation.tsx";
+import { Conversation } from "./src/ui/conversation.tsx";
 import {
 	firstOffered,
 	ModelPicker,

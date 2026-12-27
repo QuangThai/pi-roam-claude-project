@@ -35,9 +35,9 @@ import {
 	humanTurn,
 	parseStep,
 	scanRepository,
-} from "./actions.ts";
-import { latestAnswer } from "./answers.ts";
-import { Board, backgroundCommand, backgroundStatus } from "./contract.ts";
+} from "../core/actions.ts";
+import { latestAnswer } from "../core/answers.ts";
+import { Board, backgroundCommand, backgroundStatus } from "../../contract.ts";
 import {
 	matchThread,
 	humanIntent,
@@ -45,10 +45,10 @@ import {
 	reportMessage,
 	profileOf,
 	scheduleProposal,
-} from "./coordination.ts";
-import { capture, locationTag } from "./library.ts";
-import { projectPlugin } from "./plugin.ts";
-import { emptyProof } from "./queue.ts";
+} from "../core/coordination.ts";
+import { capture, locationTag } from "../core/library.ts";
+import { projectPlugin } from "../../plugin.ts";
+import { emptyProof } from "../core/queue.ts";
 
 const identity = obj({
 	thing: str<IdOf<typeof Board>>(),

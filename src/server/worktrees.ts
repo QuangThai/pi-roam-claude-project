@@ -3,7 +3,7 @@ import {
 	type ExecutionEnv,
 	placedFolder,
 } from "@earendil-works/pi-roam/v1/server";
-import type { Tree } from "./contract.ts";
+import type { Tree } from "../../contract.ts";
 export function cleanPath(path: string) {
 	const normalized = path.replaceAll("\\", "/").replace(/\/+$/, "");
 	return /^[a-z]:\//i.test(normalized)

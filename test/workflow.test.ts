@@ -7,7 +7,7 @@ import {
 	validJobs,
 	workflowRequest,
 	workflowSummary,
-} from "../workflow.ts";
+} from "../src/core/workflow.ts";
 
 const target = "project" as ThingId;
 it("parses only a complete delegation proposal with earlier prerequisites", () => {
