@@ -30,9 +30,14 @@ async function schedule() {
 			await main.waitFor();
 			await p.getByLabel("New tab", { exact: true }).click();
 			await p.getByRole("menuitem", { name: "Memory" }).click();
-			await panel.getByLabel("New memory").fill("Use blue labels.");
+			const note = panel.getByLabel("New memory");
+			await note.fill("Use blue labels.");
 			await click("Save memory");
-			await panel.getByText("Use blue labels.", { exact: true }).waitFor();
+			await panel
+				.getByRole("article")
+				.getByText("Use blue labels.", { exact: true })
+				.waitFor();
+			await note.and(p.locator(":placeholder-shown")).waitFor();
 			await main.fill("Remember that the sample code is Harbor.");
 			await main.press("Enter");
 			await panel
