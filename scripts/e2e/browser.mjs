@@ -75,6 +75,12 @@ export async function pickOption(trigger, name) {
 }
 
 export async function projectAction(p, name) {
+	// The menu exists before the coordinator does. Wait for its session first.
+	if (name === "Project messages")
+		await p
+			.locator(".qp-main .qp-frame")
+			.first()
+			.waitFor({ state: "attached" });
 	await p.getByRole("button", { name: "Project actions", exact: true }).click();
 	await p.getByRole("menuitem", { name, exact: true }).click();
 }
