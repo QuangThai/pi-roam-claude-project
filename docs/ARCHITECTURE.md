@@ -11,10 +11,8 @@ The root contains Pi's plugin, contract, server and web entry points. The public
 | `src/ui/` | Conversation, navigation, forms, panels and shared styles |
 | `test/` | Unit, integration and SDK page tests |
 | `scripts/` | Development tools, isolated labs and browser tests |
-| `prototype/` | Standalone design study with its own asset licenses |
 
 From the repository root, run `npm ci`, `npm run check`, `npm run lint` and `npm test`. See [Testing](TESTING.md) for the browser fixtures.
-
 
 ## 0.16.0 · Conversation review
 
@@ -24,7 +22,6 @@ The background runner converts an eligible numbered or bulleted list into review
 
 Returned worker text is quoted per line and includes task names, checks and a bounded report. The original receipt prefix and evidence-only instructions prevent the normal request parser from treating reports as new tasks. The usual consent, server-side revision checks, background pause and permission checks remain in force.
 
-
 ## 0.15.0 · Active conversation
 
 ProjectBoard keeps the native coordinator frame mounted and inert during direct follow-up. A separate worker pane owns the selected session and review controls. The thread list remains available above 900 CSS px. On smaller screens the worker replaces the list. A direct worker switch uses the session ID as a React key. Selecting another Overview tab returns to the coordinator. History, queue, grants and task IDs keep their original formats.
@@ -33,20 +30,15 @@ PlanReview displays suggested lines before editing. The parent handles submissio
 
 Memory owns note editing. Context owns repository inspection. Environment and Memory settings link to these views when no unsaved preference changes would be lost. Changing the folder clears repository sharing. Unlinking also resets isolation. No data migration is required.
 
-
 ## 0.14.0 · Host UI contract
 
 The project plugin imports Elanor directly from the host web module registry. Pi Menu and Popover coordinate overlays. Modal owns the focus boundary, including the library's native location picker handoff. The sidebar and overview remain project-specific compositions. Tabs expose a named tab list with the current overview panel. Schedule draft state stays mounted while another tab is active. The rail theme is optional. Retain semantic CSS variables and test the stock shell whenever a selector crosses the plugin boundary.
-
 
 ## 0.13.0 · Workflow lifecycle
 
 workflow.ts accepts a bounded list of DELEGATE lines. A dependency must reference an earlier line, so no cycle is possible. workflow-panel.tsx provides the equivalent manual editor and review state. The server owns editor-scoped records and resolves project identities. It validates the entire reviewed plan before approval, checks recipient settings and permissions again at execution, and rejects conflicting non-isolated repository use between recipients.
 
 The background runner dispatches through each project's existing queue with a stable per-step key. Reconciliation reuses a matching worker after restart. A completed report is stored on the source (up to 4,000 characters). One downstream task can receive up to 1,800 characters of a selected report. The source gets up to 2,000 characters per report in a marked summary request. Reports are labeled as untrusted input. Automatic proposal parsing excludes this summary exchange. An explicit memory save retains up to 3,000 characters with provenance.
-
-
-[Requirements](PRD.md) · [Desktop research](RESEARCH.md)
 
 ## Current implementation
 

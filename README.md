@@ -31,4 +31,4 @@ Keep Pi Roam running for background work and scheduled tasks.
 
 ## License
 
-[MIT](LICENSE) © 2026 Nguyen Quang Thai. The [prototype](prototype/) includes separately licensed assets.
+[MIT](LICENSE) © 2026 Nguyen Quang Thai.

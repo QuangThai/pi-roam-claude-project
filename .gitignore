@@ -1,3 +1,34 @@
-.review/
+# Dependencies and generated output
 node_modules/
 dist/
+*.tgz
+*.tsbuildinfo
+coverage/
+*.log
+
+# Local credentials and browser runs
+.env
+.env.*
+!.env.example
+.review/
+playwright-report/
+test-results/
+project-browser.json
+
+# Design experiments and internal notes
+/prototype/
+/docs/GOAL.md
+/docs/PRD.md
+/docs/RESEARCH.md
+/docs/FEATURE-PARITY.md
+/docs/IMPLEMENTATION-STATUS.md
+/docs/E2E-REPORT.md
+/docs/DESIGN-DECISIONS-*.md
+/docs/UI-*-AUDIT.md
+/scripts/gallery.mjs
+/scripts/v15-e2e.mjs
+
+# Local editor and OS metadata
+.idea/
+.DS_Store
+Thumbs.db

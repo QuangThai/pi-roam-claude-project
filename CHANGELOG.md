@@ -114,7 +114,7 @@ Native coordinator preview
 - Added editable batch proposals, scratch worker dispatch, concurrent reservations, stop, retry and review.
 - Added project defaults, notes, linked Markdown documents, model selection and report handoff.
 - Preserved the original thread schema. Existing manual threads only execute after explicit action.
-- Verified Windows Chrome journeys in three isolated Pi Roam labs. See docs/E2E-REPORT.md.
+- Verified Windows Chrome journeys in three isolated Pi Roam labs.
 
 ## [0.1.0]
 
