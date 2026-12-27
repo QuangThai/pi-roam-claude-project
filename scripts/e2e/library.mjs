@@ -1,0 +1,452 @@
+import { pickOption, port, run, suite } from "./browser.mjs";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join, sep } from "node:path";
+
+async function schedule() {
+	assert.equal(port, "8917", "Use only the secondary lab");
+	const name = `LabTarget${Date.now()}`;
+	const folder = mkdtempSync(join(tmpdir(), "roam-chat-"));
+	writeFileSync(join(folder, "example.ts"), "export const fixtureCode = 428");
+	await run(async (p) => {
+		const errors = [];
+		p.on("pageerror", (e) => errors.push(e.message));
+		const click = (label) =>
+			p.getByRole("button", { name: label, exact: true }).first().click();
+		const create = async (label) => {
+			await click("New Coordinator project");
+			await click("New project");
+			await p.getByLabel("Project name").fill(label);
+			await click("Create project");
+			await p.getByRole("button", { name: "Start coordinator" }).waitFor();
+			return p.url();
+		};
+		try {
+			await create(name);
+			await click("Start coordinator");
+			const panel = p.locator(".qp-columns > aside");
+			const main = p.locator(".qp-main .qp-frame [role=textbox]").first();
+			await main.waitFor();
+			await p.getByLabel("New tab", { exact: true }).click();
+			await p.getByRole("menuitem", { name: "Memory" }).click();
+			await panel.getByLabel("New memory").fill("Use blue labels.");
+			await click("Save memory");
+			await panel.getByText("Use blue labels.", { exact: true }).waitFor();
+			await main.fill("Remember that the sample code is Harbor.");
+			await main.press("Enter");
+			await panel
+				.getByText("the sample code is Harbor.", { exact: true })
+				.waitFor();
+			console.log("PASS coordinator capture and manual memory");
+			await p.getByRole("tab", { name: "Context", exact: true }).click();
+			await click("Add to project");
+			await p
+				.getByRole("menuitem", { name: "Upload files", exact: true })
+				.click();
+			await panel.getByLabel("Destination folder").fill("Design");
+			await panel
+				.getByLabel("Upload files")
+				.setInputFiles(join(folder, "example.ts"));
+			await panel.getByText("Design/example.ts").click();
+			await panel.getByText(/export const fixtureCode/).waitFor();
+			await panel
+				.locator(".qp-library")
+				.getByRole("button", { name: "Pin", exact: true })
+				.click();
+			await panel.getByText(/Pinned · Design/).waitFor();
+			await click("Search Context");
+			await panel.getByLabel("Search documents").fill("absent");
+			assert.equal(await panel.getByText(/Pinned · Design/).count(), 0);
+			await panel.getByLabel("Search documents").clear();
+			await panel.getByText(/Pinned · Design/).click();
+			await panel
+				.getByLabel("Question about file")
+				.fill("What is the sample code?");
+			await click("Ask coordinator");
+			await panel
+				.locator(".qp-library")
+				.getByText("Sent", { exact: true })
+				.waitFor();
+			console.log("PASS upload, nested path, preview, search, pin and send");
+			await p.getByLabel("New tab", { exact: true }).click();
+			await p
+				.getByRole("menuitem", { name: "Scheduled tasks", exact: true })
+				.click();
+			await click("New schedule");
+			const form = panel.locator(".qp-library form");
+			await form.getByLabel("Name", { exact: true }).fill("Harbor checklist");
+			await form
+				.getByLabel("Task instructions")
+				.fill("List three visual checks. No tools.");
+			await pickOption(form.getByLabel("Repeat"), "Daily");
+			await click("Approve schedule");
+			await click("Pause");
+			await click("Resume");
+			await click("Edit");
+			await pickOption(form.getByLabel("Repeat"), "Once");
+			const due = Math.ceil((Date.now() + 8000) / 60000) * 60000;
+			const local = new Date(due - new Date(due).getTimezoneOffset() * 60000)
+				.toISOString()
+				.slice(0, 16);
+			await form.getByLabel("First run").fill(local);
+			await click("Approve schedule");
+			await panel.getByText(/Once · Scheduled/).waitFor();
+			const url = p.url(),
+				browser = p.context();
+			assert.ok(
+				await panel
+					.getByRole("button", { name: "Run now", exact: true })
+					.isVisible(),
+			);
+			await p.waitForTimeout(300);
+			const closed = Date.now();
+			await p.close();
+			assert.equal(browser.pages().length, 0);
+			await new Promise((r) => setTimeout(r, due - Date.now() + 15000));
+			const opened = Date.now(),
+				back = await browser.newPage();
+			await back.goto(url);
+			await back.getByLabel("New tab", { exact: true }).click();
+			await back
+				.getByRole("menuitem", { name: "Scheduled tasks", exact: true })
+				.first()
+				.click();
+			const task = back.locator(".qp-columns aside .qp-library");
+			console.log((await task.innerText()).slice(0, 400));
+			const at = Date.parse(
+				await task.locator("time").getAttribute("datetime", { timeout: 5000 }),
+			);
+			assert.ok(closed < due && at >= due && at < opened);
+			await task.getByText(/Once · Completed/).waitFor();
+			console.log("PASS once-only delivery without tabs", {
+				closed,
+				due,
+				at,
+				opened,
+			});
+			await back
+				.getByRole("tab", { name: "Context", exact: true })
+				.first()
+				.click();
+			await back.getByText(/Pinned · Design/).waitFor();
+			await back
+				.locator(".qp-library summary")
+				.filter({ hasText: "Harbor checklist" })
+				.click();
+			await back
+				.locator(".qp-library pre")
+				.filter({ hasText: /viewport/ })
+				.waitFor();
+			await back
+				.getByRole("tab", { name: "Threads", exact: true })
+				.first()
+				.click();
+			assert.equal(
+				await back
+					.locator(".qp-item")
+					.filter({ hasText: "Harbor checklist" })
+					.count(),
+				1,
+			);
+			assert.deepEqual(errors, []);
+			console.log(
+				"PASS persisted files, one thread, artifact and no page errors",
+			);
+		} catch (e) {
+			if (!p.isClosed())
+				console.log((await p.locator("body").innerText()).slice(-800));
+			throw e;
+		}
+	});
+}
+async function preferences() {
+	assert.ok(["8917", "8918"].includes(port));
+	await run(async (p) => {
+		p.setDefaultTimeout(10000);
+		const click = (name, root = p) =>
+			root.getByRole("button", { name, exact: true }).first().click();
+		const errors = [];
+		p.on("pageerror", (e) => errors.push(e.message));
+		await click("New Coordinator project");
+		await click("New project");
+		await p.getByLabel("Project name").fill(`Preference lab ${Date.now()}`);
+		await click("Create project");
+		await click("Start coordinator");
+		await p.locator(".qp-main .qp-frame [role=textbox]").first().waitFor();
+		const dialog = p.locator("[role=dialog].qp-settings");
+		await click("Project settings");
+		const row = dialog.locator(".qp-model-row").last();
+		await row.getByRole("combobox", { name: "Model", exact: true }).click();
+		await p
+			.getByRole("option")
+			.filter({ hasText: "faux-thinking" })
+			.first()
+			.click();
+		await p
+			.getByRole("listbox", { name: "Models" })
+			.waitFor({ state: "hidden" });
+		await p.waitForTimeout(300);
+		await row.getByRole("combobox", { name: "Thinking level" }).click();
+		await p.getByRole("option", { name: "high", exact: true }).click();
+		await click("Environment", dialog);
+		await dialog.getByRole("button", { name: "Manage in Context" }).waitFor();
+		await click("Save settings", dialog);
+		await dialog.waitFor({ state: "hidden" });
+		await click("Project settings");
+		assert.match(await row.innerText(), /High/i);
+		await click("Notifications", dialog);
+		await dialog
+			.getByRole("switch", { name: "Notify me about this project" })
+			.uncheck();
+		await click("Save settings", dialog);
+		await dialog.waitFor({ state: "hidden" });
+		await click("Project settings");
+		await click("Notifications", dialog);
+		assert.equal(
+			await dialog
+				.getByRole("switch", { name: "Notify me about this project" })
+				.isChecked(),
+			false,
+		);
+		console.log(
+			"PASS model, reasoning level, personal badges and environment picker",
+		);
+		await click("Memory", dialog);
+		await click("Open project memory", dialog);
+		const memory = p.locator(".qp-columns > aside");
+		await memory.getByLabel("New memory").fill("Keep sample notes short");
+		await click("Save memory", memory);
+		await memory
+			.locator("p")
+			.getByText("Keep sample notes short", { exact: true })
+			.waitFor();
+		await click("Edit", memory);
+		await memory.getByLabel("Edit memory").fill("Use short sample notes");
+		await click("Save changes", memory);
+		await memory
+			.locator("p")
+			.getByText("Use short sample notes", { exact: true })
+			.waitFor();
+		await memory.locator(".qp-memory-file summary").click();
+		assert.match(
+			await memory.locator(".qp-memory-file pre").innerText(),
+			/Use short sample notes/,
+		);
+		await click("Forget", memory);
+		await click("Confirm forget", memory);
+		await memory
+			.getByText("Use short sample notes", { exact: true })
+			.waitFor({ state: "detached" });
+
+		console.log("PASS memory editing, export preview and confirmation");
+		const panel = p.locator(".qp-columns > aside");
+		await panel.getByLabel("New tab", { exact: true }).click();
+		await p.getByRole("menuitem", { name: "Scheduled tasks" }).click();
+		await click("New schedule", panel);
+		await panel.getByLabel("Name", { exact: true }).fill("Planning review");
+		await panel.getByLabel("Task instructions").fill("Review tasks");
+		await panel.getByRole("tab", { name: "Threads" }).click();
+		await panel.getByRole("tab", { name: "Context" }).click();
+		await panel.getByRole("tab", { name: "Scheduled tasks" }).click();
+		assert.equal(
+			await panel.getByLabel("Name", { exact: true }).inputValue(),
+			"Planning review",
+		);
+		assert.equal(
+			await panel.getByLabel("Task instructions").inputValue(),
+			"Review tasks",
+		);
+		await panel.locator(".qp-timezone").waitFor();
+		await click("Close tab", panel);
+		assert.equal(await panel.locator(".qp-schedule-pane").count(), 0);
+		assert.deepEqual(errors, []);
+		console.log("PASS schedule draft and close without dispatch");
+	});
+}
+async function sources() {
+	assert.ok(["8917", "8918"].includes(port));
+	await run(async (p) => {
+		p.setDefaultTimeout(12000);
+		const click = (name) =>
+			p.getByRole("button", { name, exact: true }).first().click();
+		await p.emulateMedia({ colorScheme: "dark" });
+		await p.locator(".qt-rail>button").first().click();
+		await click("Sort projects");
+		await p.getByRole("menuitem", { name: "A to Z" }).click();
+		await click("New project");
+		await p.getByLabel("Project name").fill("Source audit");
+		await click("Change project icon");
+		assert.equal(
+			await p
+				.locator(".qp-icons section>div")
+				.first()
+				.locator("button")
+				.count(),
+			113,
+		);
+		await p.getByPlaceholder("Search icons").fill("star");
+		await click("Star");
+		await click("No color");
+		await p.keyboard.press("Escape");
+		await click("Add project context");
+		await click("Link local folder");
+		const input = p.locator("[role=dialog] [role=combobox]");
+		await input.waitFor();
+		await p.waitForFunction(
+			() => document.activeElement?.getAttribute("role") === "combobox",
+		);
+		await p.keyboard.press("Escape");
+		await input.waitFor({ state: "detached" });
+		await p.getByLabel("Project name").waitFor();
+		assert.equal(
+			await p.getByLabel("Project name").inputValue(),
+			"Source audit",
+		);
+		console.log("PASS picker focus and escape");
+		await click("Link local folder");
+		await input.waitFor();
+
+		const path = mkdtempSync(join(tmpdir(), "roam-source-")) + sep;
+		writeFileSync(join(path, "example.ts"), "/* Sample */");
+		await input.fill(path);
+		await p
+			.getByRole("option")
+			.filter({ hasText: basename(path) })
+			.first()
+			.click();
+		await p.getByRole("button", { name: "Unlink", exact: true }).waitFor();
+		console.log("PASS native location chosen");
+		await click("Create project");
+		await p
+			.getByRole("button", { name: "Start coordinator", exact: true })
+			.waitFor();
+		await p.reload();
+		await p
+			.getByRole("button", { name: "Start coordinator", exact: true })
+			.waitFor();
+		assert(
+			(await p.locator(".qp-repository").first().innerText()).includes(
+				basename(path),
+			),
+		);
+		assert.equal(
+			await p
+				.locator(".qp-toolbar .qp-symbol svg path")
+				.first()
+				.getAttribute("d"),
+			"M12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9Z",
+		);
+		console.log("PASS attached location and icon after reload");
+		await p.getByRole("tab", { name: "Context", exact: true }).click();
+		await click("Add to project");
+		await p.getByRole("menuitem", { name: "New folder", exact: true }).click();
+		await p.getByLabel("Folder name").fill("Research");
+		await click("Create folder");
+		await click("Folder options for Research");
+		await click("Get info");
+		await p.getByText("0 items", { exact: true }).waitFor();
+		await click("Folder options for Research");
+		await click("Delete folder");
+		await click("Confirm remove");
+		await p
+			.getByRole("button", { name: "Folder options for Research" })
+			.waitFor({ state: "detached" });
+		console.log("PASS internal folder actions");
+		await click("Add to project");
+		await p
+			.getByRole("menuitem", { name: "Upload files", exact: true })
+			.click();
+		const file = p.getByLabel("Upload files", { exact: true }),
+			panel = p.locator(".qp-docs .qp-library");
+		const batch = ["Plan.txt", "Plan.txt", "Notes.txt"].map((name) => ({
+			name,
+			mimeType: "text/plain",
+			buffer: Buffer.from("Review launch checklist"),
+		}));
+		await file.setInputFiles(batch);
+		await panel.getByText("3 / 3 processed").waitFor();
+		await panel.getByText("Retry failed files").waitFor();
+		assert.equal(await panel.locator("[data-file]").count(), 2);
+		const row = (name) =>
+			panel.locator("details[data-file]").filter({ hasText: name });
+		await row("Plan.txt").locator("summary").click();
+		await click("Get info");
+		await panel.getByText("23 bytes", { exact: true }).waitFor();
+		const remove = async (name) => {
+			await row(name)
+				.getByRole("button", { name: "Remove", exact: true })
+				.click();
+			await click("Confirm remove");
+			await row(name).waitFor({ state: "detached" });
+		};
+		await remove("Plan.txt");
+		await click("Retry failed files");
+		await panel.getByText("1 / 1 processed").waitFor();
+		await row("Plan.txt").waitFor();
+		assert.equal(await panel.locator("[data-file]").count(), 2);
+		await click("Dismiss");
+		await click("Context view options");
+		await p.getByRole("menuitem", { name: "Documents", exact: true }).click();
+		await row("Notes.txt").locator("summary").click();
+		await remove("Notes.txt");
+		await row("Plan.txt").locator("summary").click();
+		await remove("Plan.txt");
+		console.log("PASS batch upload, failed-file retry, info and filters");
+	});
+}
+async function draft() {
+	assert.equal(port, "8917");
+	await run(async (p) => {
+		const click = (name) =>
+			p.getByRole("button", { name, exact: true }).first().click();
+		await click("New Coordinator project");
+		const dlg = p.locator(".qp-sheet");
+		await click("Search projects");
+		await p.getByPlaceholder("Search projects").fill("Release");
+		assert.equal(
+			await dlg
+				.locator(".qp-project-search")
+				.evaluate((e) => parseFloat(getComputedStyle(e).borderWidth)),
+			0,
+		);
+		await click("New project");
+		const name = p.getByLabel("Project name", { exact: true });
+		const goal = p.getByPlaceholder("Describe the project goal");
+		await name.fill("Unsaved demo");
+		await goal.fill("Retain this draft");
+		await click("Add project context");
+		await dlg
+			.locator("input[type=file]")
+			.first()
+			.setInputFiles({
+				name: "brief.txt",
+				mimeType: "text/plain",
+				buffer: Buffer.from("Sample"),
+			});
+		await dlg.getByText("brief.txt", { exact: false }).first().waitFor();
+		for (const width of [390, 320, 1100, 1280]) {
+			await p.setViewportSize({ width, height: 844 });
+			await p.waitForTimeout(350);
+			assert.ok(await dlg.isVisible());
+			assert.equal(await name.inputValue(), "Unsaved demo");
+			assert.equal(await goal.inputValue(), "Retain this draft");
+			assert.ok(
+				await dlg.getByText("brief.txt", { exact: false }).first().isVisible(),
+			);
+			assert.ok(await dlg.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
+		}
+		await click("Cancel");
+		await click("New project");
+		assert.equal(await name.inputValue(), "");
+		assert.equal(await goal.inputValue(), "");
+		assert.equal(await dlg.getByText("brief.txt", { exact: false }).count(), 0);
+		console.log("PASS draft and attachment retention, cancel clears all");
+	});
+}
+if (import.meta.main)
+	await suite({ schedule, preferences, sources, draft }, [
+		"preferences",
+		"draft",
+		"schedule",
+	]);

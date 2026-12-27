@@ -16,11 +16,11 @@ For source checkout verification in a new local lab, these PowerShell commands t
 $env:PROJECT_FRESH = "1"
 New-Item -ItemType Directory -Force .review/final160
 tar -xf dist/pi-roam-project-0.16.0.tgz -C .review/final160
-node scripts/lab.mjs project .review/final160/package
-node scripts/lab.mjs start
+node scripts/e2e/lab.mjs project .review/final160/package
+node scripts/e2e/lab.mjs start
 ```
 
-Use the Pi Roam CLI to obtain a private sign-in link for that directory, or use the lab browser helper. Never share a link or sign-in storage. Stop the lab with node scripts/lab.mjs stop.
+Use the Pi Roam CLI to obtain a private sign-in link for that directory, or use the lab browser helper. Never share a link or sign-in storage. Stop the lab with node scripts/e2e/lab.mjs stop.
 
 ## Upgrades and disabling
 

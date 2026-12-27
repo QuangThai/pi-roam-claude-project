@@ -24,17 +24,17 @@ For a new lab, place the optional Inkwell checkout at `../pi-roam-theme` for the
 Remove-Item Env:PROJECT_FRESH -ErrorAction SilentlyContinue
 $env:PROJECT_SECONDARY = "1"
 New-Item -ItemType Directory -Force .review/after, .review/live
-node scripts/lab.mjs theme
-node scripts/lab.mjs provider
-node scripts/lab.mjs start
-node --input-type=module -e "import {run} from './scripts/browser.mjs'; await run(async p=>{await p.getByText('Seed provider').click();await p.getByText('faux-1').first().waitFor()})"
-node scripts/lab.mjs stop
-node scripts/lab.mjs hide-seed
-node scripts/lab.mjs project
-node scripts/lab.mjs start
+node scripts/e2e/lab.mjs theme
+node scripts/e2e/lab.mjs provider
+node scripts/e2e/lab.mjs start
+node --input-type=module -e "import {run} from './scripts/e2e/browser.mjs'; await run(async p=>{await p.getByText('Seed provider').click();await p.getByText('faux-1').first().waitFor()})"
+node scripts/e2e/lab.mjs stop
+node scripts/e2e/lab.mjs hide-seed
+node scripts/e2e/lab.mjs project
+node scripts/e2e/lab.mjs start
 ```
 
-For an existing secondary lab, set the same environment variables, install the current project and start the lab. Choose the light palette with ID `nightowl` and dark palette Ink in Pi preferences for theme checks.
+For an existing secondary lab, set the same environment variables, install the current project and start the lab. Create one disposable Coding project for the suggested-source row check. Choose the light palette with ID `nightowl` and dark palette Ink in Pi preferences for theme checks.
 
 | Command | Coverage |
 | --- | --- |
@@ -43,21 +43,25 @@ For an existing secondary lab, set the same environment variables, install the c
 | `npm run test:coordinator` | Delegation, dependencies, summaries and stop confirmation |
 | `npm run test:workflows` | Cross-project work and revocation |
 | `npm run test:worktrees` | Git worktree isolation and conflict review |
-| `node scripts/v9-e2e.mjs` | Memory, file uploads and scheduled delivery |
+| `npm run test:library` | Memory, file uploads and scheduled delivery |
+| `npm run test:background` | Closed tabs, consent and messages |
+| `npm run test:session-drafts` | Independent conversation drafts |
 
-Set `PROJECT_FOLDER_E2E=1` for repository checks in the main suite. Set `PROJECT_RESTART=1` only for a standalone recovery run, since it restarts the lab.
+Set `PROJECT_FOLDER_E2E=1` for repository checks in the main suite. Set `PROJECT_RESTART=1` only for an isolated coordinator or workflow run. The test restarts the lab. The separate `coordinator.mjs recovery` case requires the disposable package lab on port 8918 with `PROJECT_FRESH=1` and its own seeded provider.
+
+Choose individual scenarios by passing their names after `--`, for example `npm run test:library -- preferences draft` or `npm run test:controls -- forms`. The optional `sources` scenario in the library suite tests local file and folder selection. Use `npm run test:github` only with GitHub CLI access. It creates a disposable Git checkout and reads a public pull request.
 
 ## Visual and keyboard checks
 
-Run `node scripts/choices-e2e.mjs` before `npm run test:components`. Run `npm run test:controls` to seed the Atlas sample before `npm run test:session-drafts` and `npm run test:layout`. The layout suite checks seven widths at 100% and 125% Chrome zoom. To compare stock Pi Roam, run the following in the same secondary lab.
+Run `npm run test:components` for menus and tabs. Run `npm run test:controls` for a new Atlas sample, form spacing and navigation. The session draft and layout suites reuse the local Atlas URL or create a sample when missing. The layout suite checks seven widths at 100% and 125% Chrome zoom. `npm run test:visual` is an alias for that suite. To compare stock Pi Roam, run the following in the same secondary lab.
 
 ```powershell
-node scripts/lab.mjs off quangthai.theme
+node scripts/e2e/lab.mjs off quangthai.theme
 try {
-    node scripts/v16-layout.mjs stock
+    npm run test:layout -- --stock
 } finally {
-    node scripts/lab.mjs on quangthai.theme
+    node scripts/e2e/lab.mjs on quangthai.theme
 }
 ```
 
-Stop the secondary lab with `node scripts/lab.mjs stop`. Keep screenshots, browser state and reports local. Record live provider results separately from scripted responses.
+Stop the secondary lab with `node scripts/e2e/lab.mjs stop`. Keep screenshots, browser state and reports local. Record live provider results separately from scripted responses.
