@@ -4,6 +4,10 @@ In Coding, select **Projects** to open the full library or use **+** beside it t
 
 [Quick start](../README.md) · [Installation](INSTALLATION.md) · [Testing](TESTING.md)
 
+In the project picker or library, press **/** outside a text field to search. Press **Down** to focus the first result or **Enter** to open the first match for your query. **Escape** clears the query, then returns to the search button. **Ctrl+K** stays available for the Pi command menu.
+
+Use **Sort projects → Recently opened** for projects visited in this browser. **Compact list** reduces spacing and switches to one column. Results load in groups of 48 as you scroll. You can also use **Show more** with the keyboard. Search covers the entire library. A waiting request takes priority over a working indicator.
+
 ## Start a project
 
 1. In Coding, open **Projects** and choose **New project**. Give it a name and optionally add a goal or supporting files.

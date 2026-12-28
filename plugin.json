@@ -1,7 +1,7 @@
 {
   "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
   "name": "quangthai.project",
-  "version": "0.17.3",
+  "version": "0.17.4",
   "title": "Pi Roam Project",
   "description": "Coordinate project work in dedicated Pi Roam sessions.",
   "requires": [

@@ -56,6 +56,7 @@ $env:PROJECT_FRESH = "1"
 try {
     npm run test:library -- largeBatch pendingInput longPendingInput
     npm run test:conversation -- instructions history
+    npm run test:library -- navigation groups
     npm run test:coordinator -- recovery
     npm run test:coordinator -- reconnect
 } finally {

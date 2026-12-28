@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.17.4]
+
+- Keep project controls visible while scrolling the library and picker. Add a compact list and recently opened sorting.
+- Press / to find projects, Down to focus a result or Enter to open the first match. Keep Pi's command menu shortcut.
+- Follow a project when pinning it, reveal the destination group and return focus after closing search.
+- Show recent activity times and working or waiting states where visible to the reader.
+- Reuse project preferences during filtering and render long groups in batches of 48 cards.
+
 ## [0.17.3]
 
 - Center project menus and highlight the entire card on hover in both project views.

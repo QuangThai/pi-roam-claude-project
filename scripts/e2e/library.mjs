@@ -554,6 +554,102 @@ async function pendingInput(instructions = "Cedar pending input") {
 		console.log("PASS scheduled worker waits for a reply before completing");
 	});
 }
+async function navigation() {
+	assert.ok(["8917", "8918"].includes(port));
+	await run(async (p) => {
+		p.setDefaultTimeout(25000);
+		await p.emulateMedia({ colorScheme: "dark" });
+		const errors = [];
+		p.on("pageerror", (e) => errors.push(e.message));
+		const rail = p.locator(".qt-rail").first();
+		await rail.getByRole("button", { name: "New Coordinator project" }).click();
+		const picker = p.locator(".qp-sheet[data-new=false]");
+		const tiles = picker.locator(".qp-grid > div");
+		await tiles.nth(2).waitFor();
+		const recent = picker.locator('[data-group="Projects"]');
+		const more = recent.locator(".qp-show-more");
+		if (await more.count()) {
+			const count = await recent.locator(".qp-grid > div").count();
+			await more.press("Enter");
+			await recent
+				.locator(".qp-grid > div")
+				.nth(count)
+				.locator(":scope > button:focus")
+				.waitFor();
+		}
+		const search = picker.getByLabel("Search projects", { exact: true });
+		const body = picker.locator(".qp-project-scroll");
+		for (const width of [1440, 390, 320]) {
+			await p.setViewportSize({ width, height: 820 });
+			await picker.locator(".qp-primary").focus();
+			await p.keyboard.press("/");
+			await picker.locator("input[type=search]:focus").waitFor();
+			await search.fill("Cedar");
+			await search.press("Escape");
+			assert.equal(await search.inputValue(), "");
+			await search.press("Escape");
+			await picker
+				.locator('button[aria-label="Search projects"]:focus')
+				.waitFor();
+			const before = await picker.locator(".qp-library-heading").boundingBox();
+			await body.evaluate((el) => {
+				el.scrollTop = el.scrollHeight;
+			});
+			assert.deepEqual(
+				await picker.locator(".qp-library-heading").boundingBox(),
+				before,
+			);
+			assert.ok(
+				await body.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+			);
+			await body.evaluate((el) => {
+				el.scrollTop = 0;
+			});
+		}
+		const pin = async () => {
+			const card = picker
+				.locator('[data-group="Projects"] .qp-grid > div')
+				.first();
+			const id = await card.getAttribute("data-project-id");
+			await card.locator(".qp-card-menu button").press("Enter");
+			await p
+				.getByRole("menuitem", { name: "Pin", exact: true })
+				.press("Enter");
+			await picker
+				.locator(
+					`[data-group="Pinned"] [data-project-id="${id}"] .qp-card-menu button:focus`,
+				)
+				.waitFor();
+		};
+		await pin();
+		await picker.locator('[data-group="Pinned"] h3 button').press("Enter");
+		await pin();
+		const sort = picker.getByRole("button", { name: "Sort projects" });
+		await sort.click();
+		await p.getByRole("menuitem", { name: "Compact list" }).click();
+		await picker.locator('[data-compact="true"]').waitFor();
+		await sort.click();
+		await p.getByRole("menuitem", { name: "Recently opened" }).click();
+		await picker.getByRole("heading", { name: /Recently opened/ }).waitFor();
+		await picker.locator(".qp-dismiss").click();
+		await p.setViewportSize({ width: 1280, height: 820 });
+		await rail.waitFor();
+		await rail.locator("button").first().click();
+		const page = p.locator(".qp-page");
+		await page.locator('[data-compact="true"] .qp-grid').first().waitFor();
+		await page.getByRole("heading", { name: /Recently opened/ }).waitFor();
+		await page.locator(".qp-primary").focus();
+		await p.keyboard.press("/");
+		const input = page.locator("input[type=search]:focus");
+		await input.fill("Cedar");
+		await input.press("ArrowDown");
+		await page.locator(".qp-grid > div > button:focus").first().waitFor();
+		assert.deepEqual(errors, []);
+		console.log(
+			"PASS fixed toolbar, keyboard search, focus after pin and saved compact and recently opened modes",
+		);
+	});
+}
 async function groups() {
 	assert.ok(["8917", "8918"].includes(port));
 	await run(async (p, shot) => {
@@ -643,7 +739,7 @@ async function groups() {
 		const list = p.locator(".qp-page");
 		const group = list
 			.locator(".qp-project-group")
-			.filter({ has: p.getByRole("heading", { name: /^Projects / }) });
+			.filter({ has: p.getByRole("heading", { name: /^Recent / }) });
 		const heading = group.locator("h3 button");
 		const card = group.locator(".qp-grid > div").first();
 		const name = await card
@@ -693,6 +789,7 @@ async function groups() {
 if (import.meta.main)
 	await suite(
 		{
+			navigation,
 			groups,
 			pendingInput,
 			longPendingInput: () => pendingInput("Cedar long pending input"),

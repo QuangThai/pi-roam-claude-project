@@ -9,8 +9,51 @@
 .qp-page main.qp-library {
 	margin: auto;
 	max-width: 1180px;
-	max-height: none;
-	padding: clamp(28px, 5vw, 72px) clamp(18px, 4vw, 56px);
+	height: 100%;
+	padding: clamp(24px, 4vw, 48px) clamp(18px, 4vw, 56px) 0;
+}
+.qp-page main.qp-library,
+.qp-sheet.qt-project.qp-library[data-new="false"] {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+.qp-sheet.qt-project.qp-library[data-new="false"] {
+	padding: 20px 24px 0;
+	height: min(760px, 88dvh);
+}
+.qp-project-list {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	min-width: 0;
+}
+.qp-library-heading {
+	display: flex;
+	align-items: flex-start;
+	flex: none;
+	gap: 12px;
+	padding-bottom: 16px;
+}
+.qp-library-heading .qp-library-top {
+	min-width: 0;
+	flex: 1;
+	padding: 0;
+	margin: 0;
+}
+.qp-library-heading > button.qp-dismiss[data-icon-button] {
+	margin-top: 2px;
+}
+.qp-project-list > output {
+	flex: none;
+	padding-bottom: 12px;
+}
+.qp-project-scroll {
+	overflow: auto;
+	overscroll-behavior: contain;
+	scroll-padding-block: 12px;
+	margin-inline: -8px;
+	padding: 0 8px 24px;
 }
 .qp-page .qp-library-top {
 	padding-right: 0;
@@ -1733,5 +1776,57 @@
 @media (max-height: 660px) {
 	.qp-library .qp-sources .qp-source-menu {
 		max-height: 215px;
+	}
+}
+
+.qp-project-list .qp-card-title small {
+	font-size: 0.8125rem;
+	line-height: 1.4;
+}
+.qp-card-state {
+	color: var(--semantic-color-text-information);
+}
+.qp-library .qp-show-more {
+	margin: 12px auto;
+}
+.qp-library .qp-project-list[data-compact="true"] .qp-grid {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 4px;
+}
+.qp-project-list[data-compact="true"] .qp-grid > div {
+	padding: 2px 6px;
+	gap: 4px;
+}
+.qp-project-list[data-compact="true"] .qp-grid > div > button:first-child {
+	padding: 4px;
+	min-height: 40px;
+}
+.qp-project-list[data-compact="true"] .qp-card-title {
+	display: flex;
+	align-items: center;
+	flex: 1;
+	flex-wrap: wrap;
+	gap: 2px 12px;
+}
+.qp-project-list[data-compact="true"] .qp-card-title small {
+	margin: 0 0 0 auto;
+}
+@media (max-width: 540px) {
+	.qp-sheet.qt-project.qp-library[data-new="false"] {
+		padding: 16px 16px 0;
+	}
+	.qp-library-heading {
+		gap: 8px;
+	}
+	.qp-project-list[data-compact="true"] .qp-card-title {
+		display: block;
+	}
+}
+@media (max-height: 400px) {
+	.qp-sheet.qt-project.qp-library[data-new="false"] {
+		overflow: auto;
+	}
+	.qp-project-list {
+		flex: none;
 	}
 }

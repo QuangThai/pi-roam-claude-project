@@ -95,7 +95,10 @@ function RailStatus({ row }: { row: RailRow }) {
 		row.workspace,
 		me?.kind === "person" ? me.person : "",
 	);
-	useRailRefresh(scope);
+	useRailRefresh(
+		scope,
+		row.kind === "thing" ? { thing: row.thing } : undefined,
+	);
 	if (row.kind !== "thing" || !row.letIn) return null;
 	const pinned = readFlag(`${scope}.pin.${row.thing}`) === "1",
 		unread = readFlag(`${scope}.unread.${row.thing}`) === "1";
@@ -194,8 +197,8 @@ export function CoordinatorRail() {
 		root.kind === "ready" ? root.held.data.info.workspace : PI_WORKSPACE,
 		me?.kind === "person" ? me.person : "",
 	);
-	useRailRefresh(scope);
-	const fold = useProjectFolds(scope);
+	useRailRefresh(scope, "header");
+	const fold = useProjectFolds(scope, true);
 	const { collapsed, toggle } = fold("sidebar");
 	const pinCount =
 		listed.kind === "ready"
