@@ -20,7 +20,7 @@ await run(async (p) => {
 	const create = async (name) => {
 		await click("New Coordinator project");
 		await click("New project");
-		await p.getByLabel("Project name").fill(name);
+		await p.getByLabel("Project name", { exact: true }).fill(name);
 		await click("Create project");
 		await click("Start coordinator");
 		await box().waitFor();

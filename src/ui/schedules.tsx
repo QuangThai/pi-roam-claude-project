@@ -230,7 +230,11 @@ export function Schedules({
 							onChange={(e) => set({ ...draft, name: e.target.value })}
 						/>
 						{validate && !draft.name.trim() && (
-							<small role="alert" id="qp-schedule-name">
+							<small
+								className="qp-field-error"
+								role="alert"
+								id="qp-schedule-name"
+							>
 								Enter a schedule name.
 							</small>
 						)}
@@ -249,7 +253,7 @@ export function Schedules({
 							onChange={(e) => set({ ...draft, prompt: e.target.value })}
 						/>
 						{validate && !draft.prompt.trim() && (
-							<small role="alert" id="qp-prompt">
+							<small className="qp-field-error" role="alert" id="qp-prompt">
 								Enter task instructions.
 							</small>
 						)}
@@ -271,7 +275,7 @@ export function Schedules({
 								}}
 							/>
 							{validate && !draft.next && (
-								<small role="alert" id="qp-next">
+								<small className="qp-field-error" role="alert" id="qp-next">
 									Choose a valid date and time.
 								</small>
 							)}

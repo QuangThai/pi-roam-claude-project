@@ -17,7 +17,7 @@ async function schedule() {
 		const create = async (label) => {
 			await click("New Coordinator project");
 			await click("New project");
-			await p.getByLabel("Project name").fill(label);
+			await p.getByLabel("Project name", { exact: true }).fill(label);
 			await click("Create project");
 			await p.getByRole("button", { name: "Start coordinator" }).waitFor();
 			return p.url();
@@ -179,7 +179,9 @@ async function preferences() {
 		p.on("pageerror", (e) => errors.push(e.message));
 		await click("New Coordinator project");
 		await click("New project");
-		await p.getByLabel("Project name").fill(`Preference lab ${Date.now()}`);
+		await p
+			.getByLabel("Project name", { exact: true })
+			.fill(`Preference lab ${Date.now()}`);
 		await click("Create project");
 		await click("Start coordinator");
 		await p.locator(".qp-main .qp-frame [role=textbox]").first().waitFor();
@@ -381,7 +383,7 @@ async function sources() {
 		await click("Sort projects");
 		await p.getByRole("menuitem", { name: "A to Z" }).click();
 		await click("New project");
-		await p.getByLabel("Project name").fill("Source audit");
+		await p.getByLabel("Project name", { exact: true }).fill("Source audit");
 		await click("Change project icon");
 		assert.equal(
 			await p
@@ -404,9 +406,9 @@ async function sources() {
 		);
 		await p.keyboard.press("Escape");
 		await input.waitFor({ state: "detached" });
-		await p.getByLabel("Project name").waitFor();
+		await p.getByLabel("Project name", { exact: true }).waitFor();
 		assert.equal(
-			await p.getByLabel("Project name").inputValue(),
+			await p.getByLabel("Project name", { exact: true }).inputValue(),
 			"Source audit",
 		);
 		console.log("PASS picker focus and escape");
@@ -571,7 +573,9 @@ async function largeBatch() {
 			p.getByRole("button", { name, exact: true }).first().click();
 		await click("New Coordinator project");
 		await click("New project");
-		await p.getByLabel("Project name").fill(`Large file batch ${Date.now()}`);
+		await p
+			.getByLabel("Project name", { exact: true })
+			.fill(`Large file batch ${Date.now()}`);
 		await click("Add project context");
 		const batch = Array.from({ length: 32 }, (_, i) => ({
 			name: `chapter-${i}.txt`,
@@ -622,7 +626,9 @@ async function pendingInput(instructions = "Cedar pending input") {
 			p.getByRole("button", { name, exact: true }).first().click();
 		await click("New Coordinator project");
 		await click("New project");
-		await p.getByLabel("Project name").fill(`Cedar schedule ${Date.now()}`);
+		await p
+			.getByLabel("Project name", { exact: true })
+			.fill(`Cedar schedule ${Date.now()}`);
 		await click("Create project");
 		await click("Start coordinator");
 		await p.locator(".qp-main [role=textbox]").first().waitFor();

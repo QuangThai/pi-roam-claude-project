@@ -39,7 +39,9 @@ await run(async (p, shot) => {
 	try {
 		await click("New Coordinator project");
 		await click("New project");
-		await p.getByLabel("Project name").fill(`Pull request lab ${Date.now()}`);
+		await p
+			.getByLabel("Project name", { exact: true })
+			.fill(`Pull request lab ${Date.now()}`);
 		await click("Create project");
 		await click("Link repository or folder");
 		await p

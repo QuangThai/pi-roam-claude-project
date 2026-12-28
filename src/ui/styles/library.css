@@ -30,7 +30,7 @@
 }
 .qp-library-heading {
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
 	flex: none;
 	gap: 12px;
 	padding-bottom: 16px;
@@ -41,9 +41,7 @@
 	padding: 0;
 	margin: 0;
 }
-.qp-library-heading > button.qp-dismiss[data-icon-button] {
-	margin-top: 2px;
-}
+
 .qp-project-list > output {
 	flex: none;
 	padding-bottom: 12px;
@@ -1256,28 +1254,35 @@
 }
 .qp-memory .qp-memory-compose {
 	display: flex;
-	align-items: flex-end;
-	gap: 6px;
-	padding: 6px 9px;
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--qp-action-gap);
+	padding: 10px;
 	border: 1px solid var(--qp-edge);
 	background: var(--qp-field);
 	border-radius: 13px;
 }
 .qp-workspace .qp-library .qp-memory-compose textarea {
-	flex: 1 1 0;
+	flex: none;
+	width: 100%;
 	min-width: 0;
 	resize: vertical;
 	border: 0;
 	background: none;
 	margin: 0;
-	min-height: 42px;
+	min-height: 72px;
 }
-.qp-workspace .qp-library .qp-memory-compose button {
-	flex: none;
-	margin: 0 0 3px;
-	background: var(--qp-paper);
-	border: 1px solid var(--qp-edge);
-	border-radius: var(--semantic-dimension-radius-small);
+.qp-note-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--qp-action-gap);
+	flex-wrap: wrap;
+}
+.qp-workspace .qp-library .qp-note-actions button[data-hierarchy] {
+	margin: 0;
+	min-height: var(--qp-control-height);
+	padding: 4px 9px;
 }
 .qp-workspace .qp-library.qp-memory input[type="search"] {
 	flex: none;
@@ -1421,9 +1426,13 @@
 
 @media (max-width: 600px) {
 	.qp-workspace .qp-settings .qp-profile .qp-name-action {
-		max-width: 39vw;
+		max-width: 100%;
+	}
+	.qp-workspace .qp-settings .qp-profile > span {
+		grid-column: 1 / -1;
 	}
 	.qp-workspace .qp-settings .qp-profile {
+		grid-template-columns: auto minmax(0, 1fr);
 		position: relative;
 	}
 	.qp-workspace .qp-settings .qp-profile .qp-icons {
@@ -1855,18 +1864,6 @@
 	.qp-icons section {
 		max-height: 65dvh;
 		overflow: auto;
-	}
-}
-@container (max-width: 390px) {
-	.qp-memory .qp-memory-compose {
-		flex-direction: column;
-		padding: 10px;
-		gap: 8px;
-	}
-	.qp-workspace .qp-library .qp-memory-compose textarea {
-		flex: none;
-		width: 100%;
-		min-height: 72px;
 	}
 }
 .qp-usage {

@@ -506,17 +506,48 @@
 .qt-project.qp-workspace .qp-tabs .qp-tab-list {
 	gap: 4px;
 }
-@container (max-width: 385px) {
-	.qt-project.qp-workspace .qp-tabs:has(.qp-close-extra) {
-		flex-wrap: wrap;
+/* Keep the close action in the same row as the optional tab. */
+@container (max-width: 410px) {
+	.qt-project.qp-workspace
+		.qp-tabs:has(.qp-close-extra)
+		.qp-tab-list
+		> button[role="tab"] {
+		padding-inline: 6px;
+	}
+	.qt-project.qp-workspace .qp-line.qp-tabs:has(.qp-close-extra) {
+		gap: 2px;
+		padding-inline: 6px;
+		flex-wrap: nowrap;
+	}
+	.qt-project.qp-workspace .qp-tabs:has(.qp-close-extra) .qp-tab-list {
+		gap: 2px;
+		flex: 0 1 auto;
+	}
+}
+@container (max-width: 335px) {
+	.qt-project.qp-workspace .qp-line.qp-tabs:has(.qp-close-extra) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto auto;
 		height: auto;
 		padding-block: 6px;
 	}
 	.qt-project.qp-workspace .qp-tabs:has(.qp-close-extra) .qp-tab-list {
-		flex: 1 0 100%;
+		justify-self: stretch;
+		max-width: 100%;
+	}
+	.qt-project.qp-workspace
+		.qp-tabs:has(.qp-close-extra)
+		.qp-tab-list
+		> button[role="tab"] {
+		padding-inline: 4px;
+		flex: 1 0 auto;
+	}
+	.qt-project.qp-workspace
+		.qp-tabs:has(.qp-close-extra)
+		:is(.qp-phone-settings, .qp-grow) {
+		grid-column: 2;
 	}
 }
-
 /* One inset for the overview. Keep nested metadata inside the row. */
 .qp-workspace .qp-columns > aside {
 	--qp-inset: 12px;
@@ -972,5 +1003,219 @@
 @media (max-width: 900px) {
 	.qp-worker-pane + aside {
 		display: none;
+	}
+}
+
+/* Project dialogs share a control rhythm without styling native session editors. */
+.qt-project {
+	--qp-icon-size: 32px;
+	--qp-name-size: 46px;
+	--qp-label-gap: 6px;
+	--qp-section-gap: 20px;
+}
+@media (max-width: 767px) {
+	.qt-project {
+		--qp-name-size: 50px;
+		--qp-icon-size: 36px;
+	}
+}
+@media (pointer: coarse) {
+	.qt-project {
+		--qp-icon-size: 40px;
+		--qp-control-height: 40px;
+	}
+}
+.qt-project.qp-sheet .qp-name {
+	gap: 10px;
+}
+.qt-project.qp-sheet .qp-name #qp-name,
+.qt-project.qp-sheet .qp-name .qp-icons > button[data-hierarchy] {
+	box-sizing: border-box;
+	height: var(--qp-name-size);
+	min-height: var(--qp-name-size);
+	margin: 0;
+}
+.qt-project.qp-sheet .qp-name .qp-icons > button[data-hierarchy] {
+	width: var(--qp-name-size);
+	padding: 0;
+	display: grid;
+	place-items: center;
+}
+.qt-project.qp-sheet .qp-name .qp-icons {
+	margin: 0;
+	flex: none;
+	min-width: 0;
+	padding: 0;
+}
+.qt-project.qp-sheet #qp-name-error {
+	margin: var(--qp-label-gap) 0 0 calc(var(--qp-name-size) + 10px);
+}
+.qt-project.qp-sheet .qp-library-heading button[data-icon-button],
+.qt-project.qp-sheet .qp-sources button[aria-label="Add project context"],
+.qt-project.qp-workspace
+	.qp-settings
+	header
+	button[aria-label="Close settings"] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	margin: 0;
+	width: var(--qp-icon-size);
+	height: var(--qp-icon-size);
+	min-width: var(--qp-icon-size);
+	min-height: var(--qp-icon-size);
+	flex: 0 0 var(--qp-icon-size);
+}
+@media (max-width: 409px) {
+	.qt-project.qp-sheet .qp-library-heading {
+		align-items: flex-start;
+	}
+	.qt-project.qp-sheet .qp-library-top h2 {
+		min-height: var(--qp-icon-size);
+		display: flex;
+		align-items: center;
+	}
+	.qt-project.qp-sheet .qp-library-top {
+		gap: 4px;
+	}
+	.qt-project.qp-sheet .qp-library-top button.qp-primary {
+		min-height: var(--qp-icon-size);
+		padding: 6px 10px;
+	}
+}
+.qp-workspace
+	.qp-settings
+	.qp-profile
+	:is(.qp-name-action, .qp-icons > button)[data-hierarchy] {
+	box-sizing: border-box;
+	min-height: 40px;
+	height: 40px;
+	margin: 0;
+}
+.qp-workspace .qp-settings .qp-profile .qp-icons > button[data-hierarchy] {
+	width: 40px;
+	padding: 0;
+}
+.qp-workspace .qp-settings .qp-profile .qp-name-action[data-hierarchy] {
+	justify-content: space-between;
+}
+.qp-workspace .qp-settings .qp-profile .qp-name-action strong {
+	min-width: 0;
+}
+.qp-workspace
+	.qp-settings
+	.qp-prefs
+	.qp-location-rule
+	> button[data-hierarchy] {
+	padding-inline: 12px;
+}
+.qp-workspace .qp-settings .qp-prefs .qp-advanced .qp-background {
+	padding-top: 0;
+	margin-bottom: 0;
+}
+.qp-workspace .qp-settings .qp-prefs .qp-advanced .qp-background h3 {
+	margin: 0 0 var(--qp-action-gap);
+}
+.qp-workspace .qp-settings .qp-prefs .qp-memory-settings > label {
+	margin-bottom: 0;
+}
+.qp-workspace
+	.qp-settings
+	.qp-prefs
+	.qp-memory-settings
+	> button[data-hierarchy],
+.qp-workspace .qp-settings .qp-prefs section > button[data-hierarchy] {
+	padding: 5px 12px;
+	min-height: var(--qp-control-height);
+	margin-top: var(--qp-field-gap);
+}
+.qp-workspace .qp-settings .qp-prefs .qp-memory-settings > button + label {
+	margin-top: var(--qp-section-gap);
+}
+.qp-workspace .qp-prefs .qp-count {
+	margin-top: 0;
+	line-height: inherit;
+}
+.qp-workspace .qp-prefs .qp-advanced .qp-automation {
+	margin: 0 0 var(--qp-group-gap);
+}
+.qp-workspace .qp-prefs .qp-advanced .qp-automation > summary {
+	margin: 0;
+	padding-block: var(--qp-action-gap);
+	font-size: 15px;
+	font-weight: 500;
+	color: var(--qp-ink);
+}
+.qp-workspace .qp-context .qp-folder-links {
+	padding-top: var(--qp-group-gap);
+}
+.qt-project.qp-workspace
+	.qp-columns
+	.qp-schedules
+	.qp-timing
+	button.qp-dropdown {
+	font-size: 14px;
+}
+.qt-project.qp-sheet small.qp-field-error[role="alert"],
+.qt-project.qp-workspace
+	.qp-schedules
+	form
+	label
+	small.qp-field-error[role="alert"] {
+	color: var(--semantic-color-text-negative);
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1.45;
+}
+.qt-project .qp-field-error::before {
+	content: "⚠";
+	margin-inline-end: 6px;
+}
+.qt-project
+	:is(.qp-name, .qp-schedules)
+	:is(input, textarea)[aria-invalid="true"] {
+	border-color: var(--semantic-color-text-negative);
+}
+.qt-project .qp-loading {
+	display: block;
+	color: var(--qp-muted);
+	font-size: 13px;
+	padding-block: 6px;
+}
+.qt-project
+	:is(.qp-settings, .qp-sheet, .qp-schedules, .qp-note-actions)
+	button[data-hierarchy]:disabled {
+	cursor: not-allowed;
+}
+
+.qt-project
+	.qp-memory
+	.qp-note-actions
+	button[data-hierarchy="primary"]:enabled {
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-on-primary-fill);
+}
+.qt-project
+	.qp-memory
+	.qp-note-actions
+	button[data-hierarchy="primary"]:enabled:hover {
+	background: var(--semantic-color-background-fill-primary-hover);
+}
+.qt-project
+	.qp-memory
+	.qp-note-actions
+	button[data-hierarchy="primary"]:enabled:active {
+	background: var(--semantic-color-background-fill-primary-active);
+}
+.qt-project .qp-note-actions button[data-hierarchy]:focus-visible,
+.qt-project .qp-library-heading button:focus-visible,
+.qt-project .qp-schedules form button:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring, currentColor);
+	outline-offset: -2px;
+}
+@media (max-width: 600px) {
+	.qp-workspace .qp-settings .qp-profile .qp-name-action strong {
+		margin-inline-start: 0;
 	}
 }

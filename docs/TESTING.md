@@ -98,3 +98,7 @@ try {
   node scripts/e2e/lab.mjs project $package
 }
 ~~~
+
+### Responsive geometry
+
+Run `node scripts/e2e/geometry.mjs` with PROJECT_FRESH=1 on an isolated 8918 lab containing sample projects and the deterministic provider. Repeat with Inkwell enabled and disabled. The suite creates a disposable project, checks the picker header and hover alignment, validates creation and settings rows, and measures the note editor before typing, during editing and after clearing at 12 widths. The 844 px case uses a 390 px height. Measure only after the browser has scrolled the editor into view.

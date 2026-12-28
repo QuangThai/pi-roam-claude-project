@@ -20,7 +20,9 @@ export async function atlas({ seed = false } = {}) {
 
 			await click("New Coordinator project");
 			await click("New project");
-			await p.getByLabel("Project name").fill(`Atlas UI review ${Date.now()}`);
+			await p
+				.getByLabel("Project name", { exact: true })
+				.fill(`Atlas UI review ${Date.now()}`);
 			await click("Create project");
 			await click("Start coordinator");
 			await p.locator(".qp-main [role=textbox]").first().waitFor();
@@ -240,7 +242,7 @@ async function forms() {
 		);
 		await click("New Coordinator project");
 		await click("New project");
-		await p.getByLabel("Project name").fill(name);
+		await p.getByLabel("Project name", { exact: true }).fill(name);
 		await click("Create project");
 		await click("Link repository or folder");
 		await p

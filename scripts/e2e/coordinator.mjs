@@ -32,7 +32,9 @@ async function delegation() {
 		try {
 			await click("New Coordinator project");
 			await click("New project");
-			await p.getByLabel("Project name").fill(`Harbor lab ${Date.now()}`);
+			await p
+				.getByLabel("Project name", { exact: true })
+				.fill(`Harbor lab ${Date.now()}`);
 			await click("Create project");
 			await click("Start coordinator");
 			await main().locator("[role=textbox]").first().waitFor();
@@ -170,7 +172,7 @@ async function recovery() {
 	await run(async (p, shot) => {
 		await click(p, "New Coordinator project");
 		await click(p, "New project");
-		await p.getByLabel("Project name").fill(name);
+		await p.getByLabel("Project name", { exact: true }).fill(name);
 		await click(p, "Create project");
 		await click(p, "Project settings");
 		await p.locator(".qp-prefs input[type=number]").fill("1");
@@ -251,7 +253,9 @@ async function reconnect() {
 		});
 		await click("New Coordinator project");
 		await click("New project");
-		await p.getByLabel("Project name").fill(`Reconnect ${Date.now()}`);
+		await p
+			.getByLabel("Project name", { exact: true })
+			.fill(`Reconnect ${Date.now()}`);
 		await click("Create project");
 		await click("Start coordinator");
 		const box = p.locator(".qp-main [role=textbox]").first();

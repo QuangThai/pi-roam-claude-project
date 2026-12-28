@@ -81,7 +81,7 @@ export function ProjectPreferences({
 					/>
 				</fieldset>
 			</section>
-			<section hidden={section !== "Memory"}>
+			<section className="qp-memory-settings" hidden={section !== "Memory"}>
 				<h3>Memory</h3>
 				<label>
 					Initial goal{" "}

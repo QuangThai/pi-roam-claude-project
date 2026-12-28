@@ -226,30 +226,28 @@ export function Memory({ held, hidden, draftKey }: Panel) {
 				</article>
 			))}
 			{write && (
-				<>
-					{note && (
+				<div className="qp-memory-compose">
+					<TextArea
+						rows={2}
+						aria-label="New memory"
+						disabled={action.pending}
+						placeholder="Add a project note"
+						value={note}
+						maxLength={3000}
+						onChange={(e) => set(e.target.value)}
+					/>
+					<div className="qp-note-actions">
 						<Button
 							hierarchy="tertiary"
 							type="button"
 							density="compact"
 							onClick={() => set("")}
-							disabled={action.pending}
+							disabled={!note || action.pending}
 						>
 							Clear draft
 						</Button>
-					)}
-					<div className="qp-memory-compose">
-						<TextArea
-							rows={2}
-							aria-label="New memory"
-							disabled={action.pending}
-							placeholder="Add a project note"
-							value={note}
-							maxLength={3000}
-							onChange={(e) => set(e.target.value)}
-						/>
 						<Button
-							hierarchy="secondary"
+							hierarchy="primary"
 							density="compact"
 							type="button"
 							disabled={!note.trim() || action.pending}
@@ -266,7 +264,7 @@ export function Memory({ held, hidden, draftKey }: Panel) {
 							Save memory
 						</Button>
 					</div>
-				</>
+				</div>
 			)}
 			<ErrorLine text={action.error} />
 		</section>

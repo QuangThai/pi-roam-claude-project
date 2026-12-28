@@ -26,7 +26,7 @@ async function approval() {
 			await click("New Coordinator project");
 			await click("New project");
 			await p
-				.getByLabel("Project name")
+				.getByLabel("Project name", { exact: true })
 				.fill(`Cedar checks ${Date.now().toString().slice(-5)}`);
 			await click("Create project");
 			await click("Start coordinator");
@@ -187,7 +187,9 @@ async function history() {
 			p.getByRole("button", { name, exact: true }).first().click();
 		await click("New Coordinator project");
 		await click("New project");
-		await p.getByLabel("Project name").fill(`Cedar history ${Date.now()}`);
+		await p
+			.getByLabel("Project name", { exact: true })
+			.fill(`Cedar history ${Date.now()}`);
 		await click("Create project");
 		await click("Start coordinator");
 		const main = p.locator(".qp-main"),
@@ -247,7 +249,9 @@ async function instructions() {
 			p.getByRole("button", { name, exact: true }).first().click();
 		await click("New Coordinator project");
 		await click("New project");
-		await p.getByLabel("Project name").fill(`Cedar guide ${Date.now()}`);
+		await p
+			.getByLabel("Project name", { exact: true })
+			.fill(`Cedar guide ${Date.now()}`);
 		await click("Create project");
 		const save = async (text) => {
 			await click("Project settings");

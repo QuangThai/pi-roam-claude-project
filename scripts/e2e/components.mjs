@@ -16,7 +16,9 @@ async function choices() {
 		p.on("pageerror", (e) => errors.push(e.message));
 		await click("New Coordinator project");
 		await click("New project");
-		await p.getByLabel("Project name").fill("Cedar · Release review");
+		await p
+			.getByLabel("Project name", { exact: true })
+			.fill("Cedar · Release review");
 		await click("Create project");
 		await click("Start coordinator");
 		await p.locator(".qp-main .qp-frame [role=textbox]").first().waitFor();

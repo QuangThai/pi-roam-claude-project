@@ -17,7 +17,7 @@ async function closedTabs() {
 		const create = async (label) => {
 			await click("New Coordinator project");
 			await click("New project");
-			await p.getByLabel("Project name").fill(label);
+			await p.getByLabel("Project name", { exact: true }).fill(label);
 			await click("Create project");
 			await p.getByRole("button", { name: "Start coordinator" }).waitFor();
 			return p.url();
@@ -200,7 +200,7 @@ async function messages() {
 		const create = async (label) => {
 			await click("New Coordinator project");
 			await click("New project");
-			await p.getByLabel("Project name").fill(label);
+			await p.getByLabel("Project name", { exact: true }).fill(label);
 			await click("Create project");
 			await p.getByRole("button", { name: "Start coordinator" }).waitFor();
 			return p.url();

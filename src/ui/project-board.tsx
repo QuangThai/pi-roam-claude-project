@@ -2336,7 +2336,7 @@ function ScopedBoard(props: Props) {
 														className="qp-name-action"
 														aria-label="Manage name"
 														disabled={action.pending}
-														title="Manage name"
+														title={projectName || "Manage name"}
 														onClick={manageName}
 													>
 														<strong>{projectName}</strong>
@@ -2483,7 +2483,10 @@ function ScopedBoard(props: Props) {
 													/>
 												)}
 											</section>
-											<section hidden={section !== "Advanced"}>
+											<section
+												className="qp-advanced"
+												hidden={section !== "Advanced"}
+											>
 												<details className="qp-automation">
 													<summary>
 														Coordinator automation (
@@ -2499,7 +2502,7 @@ function ScopedBoard(props: Props) {
 														control={control}
 													/>
 												</details>
-												<h3>Background activity</h3>
+
 												{active && write && section === "Advanced" && (
 													<BackgroundSettings held={held} />
 												)}

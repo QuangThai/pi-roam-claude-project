@@ -36,7 +36,7 @@ await run(async (p, shot) => {
 	await click("New Coordinator project");
 	await click("New project");
 	const name = `Release planning ${Date.now().toString().slice(-5)}`;
-	await p.getByLabel("Project name").fill(name);
+	await p.getByLabel("Project name", { exact: true }).fill(name);
 	await take("create-project");
 	await click("Create project");
 	await expect("Start coordinator");
@@ -306,7 +306,7 @@ await run(async (p, shot) => {
 	const source = `Web ${Date.now()}`;
 	await click("New Coordinator project");
 	await click("New project");
-	await p.getByLabel("Project name").fill(source);
+	await p.getByLabel("Project name", { exact: true }).fill(source);
 	await click("Create project");
 	await click("Start coordinator");
 	const sender = p.url();

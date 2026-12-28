@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.17.7]
+
+- Keep note actions stable while typing and group the close control with the active project tab.
+- Align project fields, icons and toolbar actions. Improve settings spacing, validation feedback and long project names.
+
 ## [0.17.6]
 
 - Recover text drafts within the same browser tab and guard schedule edits.

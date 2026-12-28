@@ -161,7 +161,7 @@ export function FolderLinks({
 			: [];
 	const linked = held.data.folders;
 	return (
-		<section>
+		<section className="qp-folder-links">
 			<ChatReferences workspace={workspace} held={held} />
 			<h3>
 				Coding project references ·{" "}

@@ -789,7 +789,7 @@ function LibraryPage({
 			{feedback && <output>{feedback}</output>}
 			<div className="qp-project-scroll" key={needle ? "filtered" : "all"}>
 				{loading ? (
-					<output>Loading project details…</output>
+					<output className="qp-loading">Loading project details…</output>
 				) : unavailable ? (
 					<small role="alert">
 						Some project details are unavailable. Reopen Projects to retry.
@@ -896,7 +896,7 @@ function LibraryPage({
 													) : (
 														<ProjectIcon index={r.icon} />
 													)}
-													<span className="qp-card-title">
+													<span className="qp-card-title" title={r.name}>
 														{r.name}
 														<small
 															title={
@@ -1217,7 +1217,11 @@ function LibraryPage({
 											/>
 										</div>
 										{nameError && (
-											<small role="alert" id="qp-name-error">
+											<small
+												role="alert"
+												id="qp-name-error"
+												className="qp-field-error"
+											>
 												Enter a project name.
 											</small>
 										)}
