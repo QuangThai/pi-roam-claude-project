@@ -344,19 +344,26 @@
 .qp-workspace .qp-columns aside > .qp-chat {
 	min-height: 230px;
 }
-.qp-context .qp-instructions {
+.qp-workspace .qp-context .qp-instructions[data-density] {
 	width: 100%;
-	text-align: left;
-	padding: 6px 0;
+	height: auto;
+	text-align: start;
+	padding: 8px 0;
 	display: grid;
-	gap: 6px;
+	grid-template-columns: minmax(0, 1fr);
+	justify-items: start;
+	gap: 4px;
+	white-space: normal;
 }
 .qp-instructions span {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
 	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	overflow-wrap: anywhere;
 	color: var(--qp-muted);
 	font-size: 14px;
+	line-height: 1.5;
 }
 .qp-context .qp-group[open]:not(:has(> div)) {
 	border: 1px dashed var(--qp-edge);
@@ -555,14 +562,20 @@
 	border: none;
 	font-size: 13px;
 }
-.qp-workspace .qp-context {
-	position: relative;
+.qp-context-heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px 8px;
+	flex-wrap: wrap;
+}
+.qp-workspace .qp-context-heading h3 {
+	margin: 0;
 }
 .qp-doc-actions {
 	display: flex;
-	position: absolute;
-	top: -8px;
-	right: 0;
+	align-items: center;
+	gap: 8px;
 }
 .qp-workspace .qp-doc-actions button {
 	padding: 6px 8px;
@@ -572,8 +585,8 @@
 }
 .qp-workspace .qp-context .qp-docs {
 	border: none;
-	padding: 0;
-	margin-top: 14px;
+	padding: 8px 0 0;
+	margin: 0;
 }
 .qp-workspace .qp-docs .qp-group > div {
 	display: flex;
@@ -660,11 +673,8 @@
 	border: 0;
 	flex-wrap: nowrap;
 }
-.qp-docs .qp-doc-actions {
-	top: 6px;
-}
 .qp-repositories {
-	margin-block: 16px;
+	margin-block: 0;
 }
 .qp-workspace .qp-context .qp-repositories summary {
 	cursor: pointer;

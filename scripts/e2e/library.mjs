@@ -504,7 +504,7 @@ async function largeBatch() {
 		);
 	});
 }
-async function pendingInput() {
+async function pendingInput(instructions = "Cedar pending input") {
 	assert.equal(port, "8918", "Use the disposable lab");
 	await run(async (p) => {
 		const click = (name) =>
@@ -525,7 +525,7 @@ async function pendingInput() {
 		await click("New schedule");
 		const panel = p.locator(".qp-schedule-pane");
 		await panel.getByLabel("Name", { exact: true }).fill("Cedar input");
-		await panel.getByLabel("Task instructions").fill("Cedar pending input");
+		await panel.getByLabel("Task instructions").fill(instructions);
 		await click("Approve schedule");
 		await click("Run now");
 		await panel.getByText(/Waiting on you/).waitFor({ timeout: 45000 });
@@ -556,6 +556,14 @@ async function pendingInput() {
 }
 if (import.meta.main)
 	await suite(
-		{ pendingInput, schedule, preferences, sources, draft, largeBatch },
+		{
+			pendingInput,
+			longPendingInput: () => pendingInput("Cedar long pending input"),
+			schedule,
+			preferences,
+			sources,
+			draft,
+			largeBatch,
+		},
 		["preferences", "draft", "schedule"],
 	);

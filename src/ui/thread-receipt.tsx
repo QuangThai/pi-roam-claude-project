@@ -61,8 +61,8 @@ export function ThreadReceipts({
 		};
 		const relevant = (node: Node) =>
 			node instanceof Element &&
-			(node.matches("[data-row-key],[data-transcript-user]") ||
-				!!node.querySelector("[data-transcript-user]"));
+			(node.matches('[data-transcript-user="own"]') ||
+				!!node.querySelector('[data-transcript-user="own"]'));
 		const observer = new MutationObserver((changes) => {
 			for (const change of changes) {
 				if (

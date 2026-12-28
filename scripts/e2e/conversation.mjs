@@ -52,6 +52,30 @@ async function approval() {
 			);
 			const receipt = main.locator(".qp-receipt").first();
 			await receipt.getByText("2 thread reports").waitFor();
+			const queries = await main
+				.locator(".qp-frame")
+				.first()
+				.evaluate(async (frame) => {
+					const row = document.createElement("div");
+					row.dataset.rowKey = "test-non-user";
+					const original = frame.querySelector;
+					let scans = 0;
+					frame.querySelector = function (selector) {
+						if (selector.includes("data-row-key")) scans++;
+						return original.call(this, selector);
+					};
+					try {
+						frame.append(row);
+						await Promise.resolve();
+						row.remove();
+						await Promise.resolve();
+						return scans;
+					} finally {
+						delete frame.querySelector;
+						row.remove();
+					}
+				});
+			assert.equal(queries, 0, "Unrelated rows must not rescan reports");
 			await receipt.getByText("Show original").click();
 			await main
 				.getByText(/^\[Batch results\]/)
@@ -216,4 +240,42 @@ async function history() {
 		);
 	});
 }
-if (import.meta.main) await suite({ approval, drafts, history }, ["approval"]);
+async function instructions() {
+	assert.equal(port, "8918");
+	await run(async (p) => {
+		const click = (name) =>
+			p.getByRole("button", { name, exact: true }).first().click();
+		await click("New Coordinator project");
+		await click("New project");
+		await p.getByLabel("Project name").fill(`Cedar guide ${Date.now()}`);
+		await click("Create project");
+		const save = async (text) => {
+			await click("Project settings");
+			await p.getByLabel(/Project instructions/).fill(text);
+			await click("Save settings");
+			await p.locator(".qp-settings").waitFor({ state: "hidden" });
+		};
+		await save("CEDAR-ONE");
+		await click("Start coordinator");
+		const check = async (expected) => {
+			const answers = p.locator(".qp-main [data-transcript-answer=final]");
+			const count = await answers.count();
+			const box = p.locator(".qp-main [role=textbox]").first();
+			await box.fill("Check Cedar instruction markers");
+			await box.press("Enter");
+			const answer = answers.nth(count);
+			await answer.waitFor({ timeout: 30000 });
+			assert.match(await answer.innerText(), expected);
+		};
+		await check(/Markers CEDAR-ONE\./);
+		await save("CEDAR-TWO");
+		await check(/Markers CEDAR-TWO\./);
+		await save("");
+		await check(/Markers \./);
+		console.log(
+			"PASS coordinator instructions at creation, replacement and removal",
+		);
+	});
+}
+if (import.meta.main)
+	await suite({ approval, drafts, history, instructions }, ["approval"]);

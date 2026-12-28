@@ -54,8 +54,8 @@ Set `PROJECT_FOLDER_E2E=1` for repository checks in the main suite. Set `PROJECT
 ```powershell
 $env:PROJECT_FRESH = "1"
 try {
-    npm run test:library -- largeBatch pendingInput
-npm run test:conversation -- history
+    npm run test:library -- largeBatch pendingInput longPendingInput
+    npm run test:conversation -- instructions history
     npm run test:coordinator -- recovery
     npm run test:coordinator -- reconnect
 } finally {

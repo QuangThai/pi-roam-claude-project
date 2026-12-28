@@ -99,6 +99,41 @@ for (const z of [1, 1.25]) {
 				getComputedStyle(document.activeElement).outline,
 			]);
 			await shot("context");
+			const heading = p.locator(".qp-context-heading");
+			m.context = await heading.evaluate((row) => {
+				const rect = (selector) =>
+					row.querySelector(selector).getBoundingClientRect();
+				const title = rect("h3");
+				const actions = rect(".qp-doc-actions");
+				const hint = row.parentElement.querySelector(".qp-instructions span");
+				return {
+					overlap: actions.top < title.bottom && actions.left < title.right,
+					offset:
+						actions.top >= title.bottom
+							? null
+							: Math.abs(
+									title.y + title.height / 2 - actions.y - actions.height / 2,
+								),
+					overflow: hint.scrollWidth - hint.clientWidth,
+				};
+			});
+			assert.ok(
+				!m.context.overlap &&
+					(m.context.offset ?? 0) <= 1 &&
+					m.context.overflow <= 1,
+				JSON.stringify(m.context),
+			);
+			if (m.css <= 900) {
+				const close = p.getByRole("button", { name: "Close overview" });
+				await close.press("Enter");
+				const context = p.locator(".qp-mobile-context");
+				await context.press("Enter");
+				await heading.waitFor();
+				await close.press("Enter");
+				await p.locator(".qp-mobile-context:focus-visible").waitFor();
+				await context.press("Enter");
+				await bar.getByRole("tab", { name: "Context" }).focus();
+			}
 			await p.keyboard.press("ArrowLeft");
 			await p.locator(".qp-item").first().click();
 			await p.locator(".qp-columns aside [role=textbox]").first().waitFor();

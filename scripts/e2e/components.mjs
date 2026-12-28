@@ -102,6 +102,7 @@ async function menus() {
 				.first()
 				.click();
 		const press = (key) => p.keyboard.press(key);
+		await p.goto(url, { waitUntil: "commit" });
 		p.setDefaultTimeout(5500);
 		try {
 			for (const dark of [false, true]) {
@@ -115,12 +116,11 @@ async function menus() {
 							await shot(`live/components-${phase}-${name}-${w}`, w, h);
 					};
 					await p.setViewportSize({ width: w, height: h });
-					await p.goto(url);
 					await p
 						.locator(".qp-main .qp-frame [role=textbox]")
 						.first()
 						.waitFor({ state: "attached", timeout: 18000 });
-					await p.waitForTimeout(420);
+					await p.evaluate(() => document.fonts.ready.then(() => true));
 					assert.equal(
 						await p.evaluate(
 							() =>

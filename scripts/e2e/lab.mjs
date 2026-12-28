@@ -31,7 +31,7 @@ else if (action === "project") {
 	const pkg = JSON.parse(readFileSync(join(root, "package.json")));
 	if (pkg.name !== "pi-roam-project") throw Error("Wrong package");
 	mkdirSync(project, { recursive: true });
-	for (const file of [...pkg.files, "package.json"]) {
+	for (const file of [...pkg.files, "package.json", "README.md"]) {
 		if (!/^[a-zA-Z0-9.-]+$/.test(file) || file.startsWith("."))
 			throw Error("Unexpected file");
 		cpSync(join(root, file), join(project, file), {
@@ -81,7 +81,13 @@ else if (action === "project") {
 				`
  const last=JSON.stringify(context.messages.findLast(m=>m.role==="user"||m.role==="toolResult")??context.messages.at(-1))
  const destination=last.match(/LabTarget[0-9]+/)?.[0]
- const answer=last.includes("Cedar pending input")?"WAITING: Which viewport?":last.includes("Delegate two Cedar checks")?"Suggested work:\\n1. Inspect Cedar colors\\n2. Check Cedar labels":
+ const markers=()=>{
+ const sections=Object.assign({},...context.messages.filter(m=>m.role==="system").map(m=>m.sections))
+ return "Markers "+["CEDAR-ONE","CEDAR-TWO"].filter(label=>Object.values(sections).some(text=>text?.includes(label))).join(",")+"."
+ }
+ const answer=last.includes("Check Cedar instruction markers")?markers():
+ last.includes("Cedar long pending input")?"Progress. ".repeat(1201)+"\\nBLOCKED: Which viewport?":
+ last.includes("Cedar pending input")?"WAITING: Which viewport?":last.includes("Delegate two Cedar checks")?"Suggested work:\\n1. Inspect Cedar colors\\n2. Check Cedar labels":
  last.includes("Repeat the colors check")?"ROUTE: Cedar colors | Verify the colors again":
  last.includes("[Workflow results]")?(last.includes("ORCHID-72")&&last.includes("DELTA-OK")?"Workflow verified end to end.":"Workflow incomplete."):
  last.includes("Report the result")&&last.includes("Verify upstream code")?(last.includes("ORCHID-72")?"DELTA-OK":"No upstream evidence"):

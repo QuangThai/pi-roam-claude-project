@@ -262,12 +262,12 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 							"read",
 						);
 						if (!worker) throw Error("Worker no longer readable");
-						const report = latestAnswer(
+						const answer = latestAnswer(
 							(await worker.entries({ limit: 24, order: "descending" }, ctx))
 								.items,
-						).slice(0, 12000);
-						if (!report.trim() || cancel.current) return;
-						if (needsReply(report)) {
+						);
+						if (!answer.trim() || cancel.current) return;
+						if (needsReply(answer)) {
 							const current = (
 								await until(write.threads, () => true, ctx)
 							).find((t) => t.id === id);
@@ -275,6 +275,7 @@ export function serveBackground(host: FacetHost<PiRoamPrincipal>) {
 								await write.setStatus({ id, status: "Waiting on you" }, ctx);
 							return;
 						}
+						const report = answer.slice(0, 12000);
 						await write.finish(
 							{
 								request,

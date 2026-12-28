@@ -20,7 +20,9 @@ Ask the coordinator a question or describe the work. Select a thread to reply di
 
 **Reports received** means a worker returned an answer. Check the evidence before treating the work as complete. Select a thread title in a linked report to reply, or choose **Show original** to read the full delivery message. Opening Context beside a worker keeps the worker and draft in place. Reports with a saved delivery link keep their original thread name after renaming. Older messages without a verified match remain unchanged.
 
-Context contains project instructions, uploaded files, repositories and artifacts. Expand **Working folder settings** under **Repositories** and select **Browse repository files** for manual inspection. Use the plus menu for Memory and Scheduled tasks. Use Project settings for model defaults, access and background activity. Save pending edits before following a shortcut out of Settings.
+Context contains project instructions, uploaded files, repositories and artifacts. The coordinator receives the instructions when created. Edit or clear them while the coordinator is idle to update its next request. Existing coordinators from earlier versions keep their current prompt until you edit the instructions. Changes do not erase earlier conversation turns.
+
+Expand **Working folder settings** under **Repositories** and select **Browse repository files** for manual inspection. Use the plus menu for Memory and Scheduled tasks. Use Project settings for model defaults, access and background activity. Save pending edits before following a shortcut out of Settings.
 
 ## Tasks and thread review
 

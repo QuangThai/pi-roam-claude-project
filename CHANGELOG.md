@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.17.2]
+
+- Include saved project instructions when creating a coordinator and sync subsequent edits and removal to its private session.
+- Align Context actions with the heading, wrap instruction previews on narrow screens and tighten spacing between artifacts.
+- Return keyboard focus to the mobile Context button when closing the overview it opened.
+- Keep workers waiting for input when a WAITING or BLOCKED line appears beyond the report excerpt.
+- Skip report lookups when unrelated transcript rows mount or unmount.
+
 ## [0.17.1]
 
 - Keep verified reports linked after long conversations and thread renames.

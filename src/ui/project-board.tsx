@@ -190,6 +190,7 @@ export function ProjectBoard(props: Props) {
 	const settings = useRef<HTMLDivElement>(null);
 
 	const returnTo = useRef<HTMLElement | null>(null);
+	const overviewOrigin = useRef<HTMLButtonElement | null>(null);
 	const overviewButton = useRef<HTMLButtonElement>(null);
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	useLayoutEffect(() => {
@@ -224,7 +225,14 @@ export function ProjectBoard(props: Props) {
 		showOptions(false);
 		toggle(false);
 		expand(false);
-		requestAnimationFrame(() => overviewButton.current?.focus());
+		const trigger = overviewOrigin.current;
+		overviewOrigin.current = null;
+		requestAnimationFrame(() =>
+			(trigger?.getClientRects().length
+				? trigger
+				: overviewButton.current
+			)?.focus(),
+		);
 	}
 
 	const returnPosition = useRef(0);
@@ -801,6 +809,7 @@ export function ProjectBoard(props: Props) {
 							onClick={() => {
 								if (visible) hideOverview();
 								else {
+									overviewOrigin.current = overviewButton.current;
 									if (window.innerWidth <= 900) display("Threads");
 									else toggle(true);
 									requestAnimationFrame(() =>
@@ -833,7 +842,8 @@ export function ProjectBoard(props: Props) {
 							hierarchy="tertiary"
 							density="compact"
 							className="qp-mobile-context"
-							onClick={() => {
+							onClick={(event) => {
+								overviewOrigin.current = event.currentTarget;
 								display("Context");
 								requestAnimationFrame(() =>
 									overview.current
@@ -1641,21 +1651,22 @@ export function ProjectBoard(props: Props) {
 								<Memory held={held} />
 							) : tab === "Scheduled tasks" ? null : tab === "Context" ? (
 								<div className="qp-context">
-									<h3>Project context</h3>
-									<Button
-										hierarchy="tertiary"
-										density="compact"
-										type="button"
-										className="qp-instructions"
-										onClick={() => display("Settings")}
-									>
-										<strong>Instructions</strong>
-										<span>
-											{config.guide ||
-												"Tell the coordinator how to work in this project."}
-										</span>
-									</Button>
 									<Materials
+										instructions={
+											<Button
+												hierarchy="tertiary"
+												density="compact"
+												type="button"
+												className="qp-instructions"
+												onClick={() => display("Settings")}
+											>
+												<strong>Instructions</strong>
+												<span>
+													{config.guide ||
+														"Tell the coordinator how to work in this project."}
+												</span>
+											</Button>
+										}
 										workspace={workspace}
 										held={held}
 										repositories={

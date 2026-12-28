@@ -340,9 +340,6 @@
 	width: 17px;
 	height: 17px;
 }
-.qp-workspace .qp-doc-actions {
-	gap: 6px;
-}
 .qp-workspace .qp-toolbar {
 	gap: 6px;
 }
@@ -396,9 +393,6 @@
 .qp-library .qp-project-search .qp-search-field {
 	min-width: 0;
 	flex: 1;
-}
-.qp-workspace .qp-doc-actions {
-	gap: 8px;
 }
 .qp-workspace
 	:is(.qp-toolbar, .qp-doc-actions, .qp-worker-head)
@@ -702,6 +696,7 @@
 	margin-block: 12px;
 	white-space: pre-wrap;
 }
+.qp-receipt > button[data-density],
 .qp-receipt > div > button[data-density] {
 	color: var(--semantic-color-text-information);
 	max-width: 100%;

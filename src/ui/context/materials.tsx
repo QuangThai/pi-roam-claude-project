@@ -168,10 +168,14 @@ export function ResourceLinks({
 	);
 }
 export function Materials({
+	instructions,
 	workspace,
 	held,
 	repositories,
-}: Pick<Props, "workspace" | "held"> & { repositories: React.ReactNode }) {
+}: Pick<Props, "workspace" | "held"> & {
+	instructions: React.ReactNode;
+	repositories: React.ReactNode;
+}) {
 	const all = useThings(workspace);
 	const parent = useWorkspace(workspace, none);
 	const make = parent.kind === "ready" ? parent.held.can.make : undefined;
@@ -401,174 +405,178 @@ export function Materials({
 			onDragStartCapture={() => drag(true)}
 			onDragEndCapture={() => drag(false)}
 		>
-			<div className="qp-doc-actions">
-				{write && (
-					<div className="qp-add-material">
-						<Menu.Root popup={addMenu}>
+			<div className="qp-context-heading">
+				<h3>Project context</h3>
+				<div className="qp-doc-actions">
+					{write && (
+						<div className="qp-add-material">
+							<Menu.Root popup={addMenu}>
+								<Menu.Trigger
+									render={
+										<IconButton
+											aria-label="Add to project"
+											title="Add to project"
+											hierarchy="tertiary"
+											density="compact"
+										/>
+									}
+								>
+									<AddIcon />
+								</Menu.Trigger>
+								<Menu.Portal>
+									<Menu.Positioner align="end">
+										<Menu.Popup className="qp-menu">
+											<Menu.Group>
+												{[
+													"Upload files",
+													"New document",
+													"Add link",
+													"Add a Google Drive file",
+													"Add a Google Drive folder",
+													"Add an artifact",
+													"New folder",
+													"Link local folder",
+												].map((item, index) =>
+													index === 1 && !make ? null : (
+														<Menu.Item
+															icon={
+																index === 0 ? (
+																	<AddIcon />
+																) : index === 1 ? (
+																	<MenuBookIcon />
+																) : index === 5 ? (
+																	<ArchiveIcon />
+																) : index >= 6 ? (
+																	<FolderIcon />
+																) : (
+																	<CloudIcon />
+																)
+															}
+															key={item}
+															onClick={() => {
+																add(index === 1);
+																upload(index === 0);
+																showLink(index >= 2 && index <= 4);
+																setSource(
+																	index === 3
+																		? "Drive file"
+																		: index === 4
+																			? "Drive folder"
+																			: "Link",
+																);
+																folder(index === 6);
+																reports(index === 5);
+																filter(index === 5 ? "Artifacts" : "All types");
+																search("");
+																if (index === 7) {
+																	const el =
+																		root.current?.parentElement?.querySelector<HTMLButtonElement>(
+																			".qp-repository button",
+																		);
+																	el?.scrollIntoView({ block: "center" });
+																	el?.focus();
+																	el?.click();
+																}
+															}}
+														>
+															{item}
+														</Menu.Item>
+													),
+												)}
+											</Menu.Group>
+										</Menu.Popup>
+									</Menu.Positioner>
+								</Menu.Portal>
+							</Menu.Root>
+						</div>
+					)}
+					<IconButton
+						hierarchy="tertiary"
+						density="compact"
+						type="button"
+						title="Search Context"
+						aria-label="Search Context"
+						onClick={() => {
+							showSearch(!searching);
+							search("");
+						}}
+					>
+						<SearchIcon />
+					</IconButton>
+					<div className="qp-add-material qp-type">
+						<Menu.Root popup={filterMenu}>
 							<Menu.Trigger
 								render={
 									<IconButton
-										aria-label="Add to project"
-										title="Add to project"
+										aria-label="Context view options"
+										title="Context view options"
 										hierarchy="tertiary"
 										density="compact"
 									/>
 								}
 							>
-								<AddIcon />
+								<svg
+									aria-hidden="true"
+									width="18"
+									height="18"
+									viewBox="0 0 18 18"
+									stroke="currentColor"
+									strokeWidth="1.5"
+								>
+									<path d="M1 3h16M4 8h10M7 13h4" />
+								</svg>
 							</Menu.Trigger>
 							<Menu.Portal>
 								<Menu.Positioner align="end">
 									<Menu.Popup className="qp-menu">
 										<Menu.Group>
+											<Menu.GroupLabel>Type</Menu.GroupLabel>
 											{[
-												"Upload files",
-												"New document",
-												"Add link",
-												"Add a Google Drive file",
-												"Add a Google Drive folder",
-												"Add an artifact",
-												"New folder",
-												"Link local folder",
-											].map((item, index) =>
-												index === 1 && !make ? null : (
-													<Menu.Item
-														icon={
-															index === 0 ? (
-																<AddIcon />
-															) : index === 1 ? (
-																<MenuBookIcon />
-															) : index === 5 ? (
-																<ArchiveIcon />
-															) : index >= 6 ? (
-																<FolderIcon />
-															) : (
-																<CloudIcon />
-															)
-														}
-														key={item}
-														onClick={() => {
-															add(index === 1);
-															upload(index === 0);
-															showLink(index >= 2 && index <= 4);
-															setSource(
-																index === 3
-																	? "Drive file"
-																	: index === 4
-																		? "Drive folder"
-																		: "Link",
-															);
-															folder(index === 6);
-															reports(index === 5);
-															filter(index === 5 ? "Artifacts" : "All types");
-															search("");
-															if (index === 7) {
-																const el =
-																	root.current?.parentElement?.querySelector<HTMLButtonElement>(
-																		".qp-repository button",
-																	);
-																el?.scrollIntoView({ block: "center" });
-																el?.focus();
-																el?.click();
-															}
-														}}
-													>
-														{item}
-													</Menu.Item>
-												),
-											)}
+												"All types",
+												"Images",
+												"Documents",
+												"Artifacts",
+												"Links",
+											].map((name) => (
+												<Menu.Item
+													key={name}
+													aria-label={name}
+													data-empty={counts[name] === 0}
+													data-selected={type === name}
+													onClick={() => {
+														filter(name);
+														reports(false);
+													}}
+												>
+													{name}
+													{counts[name] !== undefined && (
+														<span aria-hidden="true">{counts[name]}</span>
+													)}
+													{type === name && <CheckIcon />}
+												</Menu.Item>
+											))}
+											<Menu.GroupLabel>Sort by</Menu.GroupLabel>
+											{["Name", "Date modified"].map((name) => (
+												<Menu.Item
+													key={name}
+													data-selected={sort === name}
+													onClick={() => {
+														order(name);
+													}}
+												>
+													{name}
+													{sort === name && <CheckIcon />}
+												</Menu.Item>
+											))}
 										</Menu.Group>
 									</Menu.Popup>
 								</Menu.Positioner>
 							</Menu.Portal>
 						</Menu.Root>
 					</div>
-				)}
-				<IconButton
-					hierarchy="tertiary"
-					density="compact"
-					type="button"
-					title="Search Context"
-					aria-label="Search Context"
-					onClick={() => {
-						showSearch(!searching);
-						search("");
-					}}
-				>
-					<SearchIcon />
-				</IconButton>
-				<div className="qp-add-material qp-type">
-					<Menu.Root popup={filterMenu}>
-						<Menu.Trigger
-							render={
-								<IconButton
-									aria-label="Context view options"
-									title="Context view options"
-									hierarchy="tertiary"
-									density="compact"
-								/>
-							}
-						>
-							<svg
-								aria-hidden="true"
-								width="18"
-								height="18"
-								viewBox="0 0 18 18"
-								stroke="currentColor"
-								strokeWidth="1.5"
-							>
-								<path d="M1 3h16M4 8h10M7 13h4" />
-							</svg>
-						</Menu.Trigger>
-						<Menu.Portal>
-							<Menu.Positioner align="end">
-								<Menu.Popup className="qp-menu">
-									<Menu.Group>
-										<Menu.GroupLabel>Type</Menu.GroupLabel>
-										{[
-											"All types",
-											"Images",
-											"Documents",
-											"Artifacts",
-											"Links",
-										].map((name) => (
-											<Menu.Item
-												key={name}
-												aria-label={name}
-												data-empty={counts[name] === 0}
-												data-selected={type === name}
-												onClick={() => {
-													filter(name);
-													reports(false);
-												}}
-											>
-												{name}
-												{counts[name] !== undefined && (
-													<span aria-hidden="true">{counts[name]}</span>
-												)}
-												{type === name && <CheckIcon />}
-											</Menu.Item>
-										))}
-										<Menu.GroupLabel>Sort by</Menu.GroupLabel>
-										{["Name", "Date modified"].map((name) => (
-											<Menu.Item
-												key={name}
-												data-selected={sort === name}
-												onClick={() => {
-													order(name);
-												}}
-											>
-												{name}
-												{sort === name && <CheckIcon />}
-											</Menu.Item>
-										))}
-									</Menu.Group>
-								</Menu.Popup>
-							</Menu.Positioner>
-						</Menu.Portal>
-					</Menu.Root>
 				</div>
 			</div>
+			{instructions}
 			<Search
 				rootClassName="qp-search-field"
 				hidden={!searching}

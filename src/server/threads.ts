@@ -477,6 +477,15 @@ export function threadMethods({
 					ctx,
 				);
 				if (id === "coordinator") {
+					if (settings.guide.trim())
+						await local.makeThing(
+							{
+								kind: InstructionsKind.name,
+								name: "Project instructions",
+								input: { text: settings.guide },
+							},
+							ctx,
+						);
 					const text = memoryText(await until(vault.value, () => true, ctx));
 					if (text)
 						await local.makeThing(

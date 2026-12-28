@@ -1,6 +1,6 @@
 {
   "name": "pi-roam-project",
-  "version": "0.17.1",
+  "version": "0.17.2",
   "description": "Coordinate independent threads from one project conversation in Pi Roam.",
   "author": "Nguyen Quang Thai",
   "license": "MIT",

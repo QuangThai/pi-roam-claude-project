@@ -531,7 +531,7 @@
 	font-weight: 600;
 	margin: 18px 0 6px;
 }
-.qp-context > h3:not(:first-of-type),
+.qp-context > h3,
 .qp-context > section,
 .qp-prefs > div:first-of-type {
 	border-top: 1px solid var(--qp-edge);

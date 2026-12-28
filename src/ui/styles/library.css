@@ -414,11 +414,18 @@
 	height: 36px;
 	min-height: 0;
 }
+.qp-workspace .qp-docs .qp-files > details,
+.qp-workspace .qp-repositories > details {
+	padding-block: 4px;
+}
 .qp-workspace .qp-docs .qp-library summary {
+	margin: 0;
+	padding-block: 10px;
 	font-size: 14px;
 }
 .qp-workspace .qp-context .qp-docs .qp-library h3 {
-	margin: 12px 0 4px;
+	margin: 4px 0;
+	color: var(--qp-ink);
 }
 @media (max-width: 600px) {
 	.qp-settings .qp-icons section {

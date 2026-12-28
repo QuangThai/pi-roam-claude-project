@@ -1,11 +1,14 @@
 import {
 	forbidden,
+	idOf,
 	invalid,
+	ThingsList,
 	until,
 	Workspace,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { InstructionsKind } from "@earendil-works/pi-roam/v1/prompt";
 import {
 	AgentConversation,
 	ROOT_MAIN,
@@ -20,6 +23,7 @@ export function projectMethods({
 	refs,
 	archived,
 	active,
+	inspect,
 	linkedProjects,
 	docs,
 	external,
@@ -229,6 +233,69 @@ export function projectMethods({
 				await (await gitFor(value.repository, ctx)).root(
 					value.repository.folder,
 				);
+			// Keep project guidance separate from the coordinator role and memory.
+			// Check access and ownership before changing either copy.
+			const prepareGuide = async () => {
+				if (prior.guide === value.guide || prior.revision !== value.revision)
+					return;
+				const bindings = await until(refs.value, () => true, ctx);
+				if (!bindings.some((r) => r.id === "coordinator")) return;
+				const { session } = await inspect("coordinator", ctx);
+				const things = await ctx.get(ThingsList, {
+					workspace: session,
+					kind: InstructionsKind.name,
+					from: "",
+				});
+				const rows = (await until(things.list, () => true, ctx)).rows.filter(
+					(r) => r.name === "Project instructions",
+				);
+				const row = rows[0];
+				const text = value.guide;
+				if (!row) {
+					if (!text.trim()) return;
+					const make = withTicks(
+						await ctx.get(Workspace, { workspace: session }),
+						"make",
+					);
+					if (!make)
+						throw forbidden(
+							"Coordinator access is required to set project instructions.",
+						);
+					return () =>
+						make.makeThing(
+							{
+								kind: InstructionsKind.name,
+								name: "Project instructions",
+								input: { text },
+							},
+							ctx,
+						);
+				}
+				const key = idOf(InstructionsKind, row);
+				if (!key || rows.length !== 1)
+					throw forbidden(
+						"Cannot identify the coordinator's project instructions.",
+					);
+				const edit = withTicks(
+					await ctx.get(InstructionsKind.contract, {
+						workspace: session,
+						thing: key,
+					}),
+					"edit",
+				);
+				if (!edit)
+					throw forbidden(
+						"Coordinator access is required to edit project instructions.",
+					);
+				const current = await until(edit.text, () => true, ctx);
+				if (current === text) return;
+				if (current !== prior.guide)
+					throw forbidden(
+						"Coordinator instructions were edited separately. Review them before saving.",
+					);
+				return () => edit.set({ text }, ctx);
+			};
+			const syncGuide = await prepareGuide();
 			await prefs.update((current) => {
 				if (current.revision !== value.revision)
 					throw invalid(
@@ -248,6 +315,7 @@ export function projectMethods({
 					revision: current.revision + 1,
 				};
 			}, ctx);
+			await syncGuide?.();
 			await history.update(
 				(rows) =>
 					schedule(rows, value.repository && !value.isolate ? 1 : value.limit),
