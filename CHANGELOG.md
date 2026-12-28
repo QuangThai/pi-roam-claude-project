@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.5]
+
+- Keep unsaved Memory notes while switching project tabs. Confirm before discarding project setup and settings changes.
+- Reveal focused settings sections on small screens and return focus to a visible trigger after resizing.
+- Distinguish saving drafts from starting threads, restore form spacing and improve compact memory and usage layouts.
+- Enlarge project color targets and the reset action.
+
 ## [0.17.4]
 
 - Keep project controls visible while scrolling the library and picker. Add a compact list and recently opened sorting.

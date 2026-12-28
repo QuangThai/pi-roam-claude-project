@@ -130,6 +130,13 @@ await run(async (p, shot) => {
 		await tasks.inputValue(),
 		"Check release notes\nReview onboarding",
 	);
+	const fills = await side
+		.locator(".qp-submit button:enabled")
+		.evaluateAll((buttons) =>
+			buttons.map((b) => getComputedStyle(b).backgroundColor),
+		);
+	assert.equal(fills.length, 2);
+	assert.notEqual(fills[0], fills[1]);
 	await take("proposals");
 	await click("Save draft");
 	await side.locator(".qp-item").nth(1).waitFor();

@@ -1,3 +1,4 @@
+import { useDiscard } from "./components/discard.tsx";
 import { useTabStrip } from "./threads/tab-strip.ts";
 import { groups, dateOf, dateLabel, threadList } from "./threads/list.ts";
 import { PlanReview } from "./plan-review.tsx";
@@ -189,6 +190,7 @@ export function ProjectBoard(props: Props) {
 	const [section, sectionTo] = useState("General");
 	const settings = useRef<HTMLDivElement>(null);
 
+	const discard = useDiscard();
 	const returnTo = useRef<HTMLElement | null>(null);
 	const overviewOrigin = useRef<HTMLButtonElement | null>(null);
 	const overviewButton = useRef<HTMLButtonElement>(null);
@@ -199,9 +201,10 @@ export function ProjectBoard(props: Props) {
 		if (!nav) return;
 		const reveal = () => {
 			if (nav.scrollWidth > nav.clientWidth)
-				nav
-					.querySelector('[aria-pressed="true"]')
-					?.scrollIntoView({ inline: "nearest", block: "nearest" });
+				(
+					nav.querySelector(":focus") ??
+					nav.querySelector('[aria-pressed="true"]')
+				)?.scrollIntoView({ inline: "nearest", block: "nearest" });
 		};
 		reveal();
 		const resize = new ResizeObserver(reveal);
@@ -209,6 +212,16 @@ export function ProjectBoard(props: Props) {
 		return () => resize.disconnect();
 	}, [section, settingsOpen]);
 	function closeSettings() {
+		if (!returnTo.current?.getClientRects().length) {
+			const buttons = overview.current
+				?.closest(".qp-columns")
+				?.querySelectorAll<HTMLElement>(
+					'button[aria-label="Project settings"]',
+				);
+			returnTo.current =
+				Array.from(buttons ?? []).find((b) => b.getClientRects().length) ??
+				overviewButton.current;
+		}
 		setSettingsOpen(false);
 		sectionTo("General");
 		confirm(false);
@@ -256,6 +269,7 @@ export function ProjectBoard(props: Props) {
 	const [, refreshReply] = useState(0);
 	const replyText = replies.current.get(selected)?.message ?? "";
 	const [tab, open] = useState("Threads");
+	const [memoryOpened, showMemory] = useState(false);
 	const [scheduleOpen, showSchedule] = useState(false);
 	const [visible, toggle] = useState(() => !!initial || innerWidth > 900);
 	const [prefs, update] = useState(config);
@@ -288,6 +302,24 @@ export function ProjectBoard(props: Props) {
 		automation: control?.prefs ?? standard,
 	});
 	const [ruleDraft, changeRules] = useState(rules);
+	function settingsDirty() {
+		const changed = (a: unknown, b: unknown) =>
+			a !== b && JSON.stringify(a) !== JSON.stringify(b);
+		return (
+			changed(prefs, settingsBase.current.prefs) ||
+			changed(automationPrefs, settingsBase.current.automation) ||
+			changed(ruleDraft, rules)
+		);
+	}
+	function manageName() {
+		discard.dismiss(settingsDirty(), () => {
+			closeSettings();
+			navigate.open({ kind: "thing", workspace, thing }, { kind: "settings" });
+		});
+	}
+	function requestClose() {
+		if (!action.pending) discard.dismiss(settingsDirty(), closeSettings);
+	}
 	const [confirmArchive, confirm] = useState(false);
 	const [notice, notify] = useState("");
 	const busy = useRef(false);
@@ -437,6 +469,7 @@ export function ProjectBoard(props: Props) {
 			confirm(false);
 		}
 		if (name === "Scheduled tasks") showSchedule(true);
+		if (name === "Memory") showMemory(true);
 		const keepWorker =
 			selected &&
 			(name === "Context" || (tab === "Context" && name === "Threads"));
@@ -1517,6 +1550,7 @@ export function ProjectBoard(props: Props) {
 							</ToolButton>
 						</div>
 						<Tabs.Panel className="qp-tab-panel" value={overviewTab}>
+							{memoryOpened && <Memory held={held} hidden={tab !== "Memory"} />}
 							{scheduleOpen && (
 								<div
 									className="qp-schedule-pane"
@@ -1647,9 +1681,8 @@ export function ProjectBoard(props: Props) {
 										}
 									/>
 								</form>
-							) : tab === "Memory" ? (
-								<Memory held={held} />
-							) : tab === "Scheduled tasks" ? null : tab === "Context" ? (
+							) : tab === "Memory" || tab === "Scheduled tasks" ? null : tab ===
+								"Context" ? (
 								<div className="qp-context">
 									<Materials
 										instructions={
@@ -2078,8 +2111,11 @@ export function ProjectBoard(props: Props) {
 				</aside>
 				<Modal.Root
 					open={settingsOpen}
-					onOpenChange={(next) => {
-						if (!next) closeSettings();
+					onOpenChange={(next, details) => {
+						if (!next) {
+							details.cancel();
+							requestClose();
+						}
 					}}
 				>
 					<Modal.Portal>
@@ -2093,13 +2129,15 @@ export function ProjectBoard(props: Props) {
 									aria-label="Project settings"
 								>
 									<header>
+										{discard.prompt}
 										<strong>Project settings</strong>
 										<ToolButton
 											hierarchy="tertiary"
 											density="compact"
 											type="button"
 											aria-label="Close settings"
-											onClick={() => closeSettings()}
+											onClick={requestClose}
+											disabled={action.pending}
 										>
 											<CloseIcon />
 										</ToolButton>
@@ -2130,6 +2168,12 @@ export function ProjectBoard(props: Props) {
 														type="button"
 														key={name}
 														aria-pressed={section === name}
+														onFocus={(e) =>
+															e.currentTarget.scrollIntoView({
+																block: "nearest",
+																inline: "nearest",
+															})
+														}
 														onClick={() => {
 															sectionTo(name);
 															settings.current
@@ -2228,14 +2272,9 @@ export function ProjectBoard(props: Props) {
 														type="button"
 														className="qp-name-action"
 														aria-label="Manage name"
+														disabled={action.pending}
 														title="Manage name"
-														onClick={() => {
-															closeSettings();
-															navigate.open(
-																{ kind: "thing", workspace, thing },
-																{ kind: "settings" },
-															);
-														}}
+														onClick={manageName}
 													>
 														<strong>{projectName}</strong>
 														<ChevronLeftIcon />
@@ -2355,11 +2394,7 @@ export function ProjectBoard(props: Props) {
 												update={update}
 												ruleDraft={ruleDraft}
 												changeRules={changeRules}
-												dirty={
-													prefs !== settingsBase.current.prefs ||
-													automationPrefs !== settingsBase.current.automation ||
-													ruleDraft !== rules
-												}
+												dirty={settingsDirty()}
 												savedNotes={config.notes}
 												open={(tab) => {
 													closeSettings();
@@ -2409,12 +2444,8 @@ export function ProjectBoard(props: Props) {
 													hierarchy="secondary"
 													density="compact"
 													type="button"
-													onClick={() =>
-														navigate.open(
-															{ kind: "thing", workspace, thing },
-															{ kind: "settings" },
-														)
-													}
+													disabled={action.pending}
+													onClick={manageName}
 												>
 													Manage access and name
 												</Button>

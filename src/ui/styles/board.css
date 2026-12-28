@@ -439,20 +439,20 @@
 	box-shadow: none;
 }
 .qt-project
-	:is(button[type="submit"], button.qp-primary):not(.qp-frame *):enabled {
+	:is(
+		button[type="submit"]:where(:not([data-hierarchy])),
+		button[data-hierarchy="primary"][type="submit"],
+		button.qp-primary
+	):not(.qp-frame *):enabled {
 	background: var(--semantic-color-background-fill-primary);
 	color: var(--semantic-color-text-on-primary-fill);
-}
-.qt-project
-	:is(button[type="submit"], button.qp-primary):not(.qp-frame *):enabled:hover {
-	color: var(--semantic-color-text-on-primary-fill);
-	background: var(--semantic-color-background-fill-primary-hover);
-}
-.qt-project
-	:is(button[type="submit"], button.qp-primary):not(
-		.qp-frame *
-	):enabled:active {
-	background: var(--semantic-color-background-fill-primary-active);
+	&:hover {
+		color: var(--semantic-color-text-on-primary-fill);
+		background: var(--semantic-color-background-fill-primary-hover);
+	}
+	&:active {
+		background: var(--semantic-color-background-fill-primary-active);
+	}
 }
 .qp-workspace .qp-toolbar {
 	border-bottom: 1px solid var(--qp-edge);

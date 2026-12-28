@@ -6,8 +6,9 @@ import type { Props } from "./board-types.ts";
 
 import { projectDate as date } from "./board-types.ts";
 const PreferenceSwitch = Switch.Root;
-type Panel = Pick<Props, "held">;
-export function Memory({ held }: Panel) {
+type Panel = Pick<Props, "held"> & { hidden: boolean };
+export function Memory({ held, hidden }: Panel) {
+	const [note, set] = useState("");
 	const { enabled, auto, entries } = held.data.library;
 	const [query, search] = useState("");
 	const [editing, edit] = useState<(typeof entries)[number]>();
@@ -21,11 +22,11 @@ export function Memory({ held }: Panel) {
 	const filtered = entries.filter((e) =>
 		e.text.toLowerCase().includes(query.trim().toLowerCase()),
 	);
-	const [note, set] = useState("");
+
 	const action = useAction(held),
 		write = held.can.write;
 	return (
-		<section className="qp-library qp-memory">
+		<section className="qp-library qp-memory" hidden={hidden}>
 			<h3>Memory</h3>
 			<Ideas held={held} />
 			<label className="qp-rule">
@@ -62,9 +63,9 @@ export function Memory({ held }: Panel) {
 				Save explicit decisions from chat
 			</label>
 			<small>
-				Notes and switches save immediately. Start a message with “Remember
-				that” or “Decision:” to save a note after the coordinator answers.
-				Changes apply to future prompts. Past messages are retained.
+				Switches save automatically. Select Save memory to keep a note. For chat
+				decisions, start with “Remember that” or “Decision:”. Notes apply to
+				future prompts.
 			</small>
 			<details className="qp-memory-file">
 				<summary>
@@ -224,7 +225,8 @@ export function Memory({ held }: Panel) {
 					<TextArea
 						rows={2}
 						aria-label="New memory"
-						placeholder="What should the project remember?"
+						disabled={action.pending}
+						placeholder="Add a project note"
 						value={note}
 						maxLength={3000}
 						onChange={(e) => set(e.target.value)}

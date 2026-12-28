@@ -463,6 +463,7 @@
 	outline: 1px solid var(--qp-muted);
 }
 .qp-icons section > button {
+	min-height: 32px;
 	width: 100%;
 	font-size: 13px;
 }
@@ -875,7 +876,7 @@
 	padding: 15px;
 }
 .qp-icons section > div:last-of-type {
-	grid-template-columns: repeat(10, minmax(0, 1fr));
+	grid-template-columns: repeat(5, minmax(0, 1fr));
 	padding-top: 7px;
 	border-top: 1px solid var(--qp-edge);
 }
@@ -1216,7 +1217,7 @@
 .qp-workspace .qp-memory label.qp-rule {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-start;
 	gap: 8px;
 	font-size: 14px;
 	margin: 0;
@@ -1292,9 +1293,10 @@
 .qp-schedule-pane .qp-schedules[data-empty="true"] {
 	min-height: calc(100dvh - 190px);
 }
-.qp-workspace .qp-schedules form {
-	display: flex;
-	gap: 14px;
+.qp-workspace .qp-columns .qp-schedules form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--qp-field-gap);
 	border-top: 1px solid var(--qp-edge);
 	padding: 12px 0;
 	align-items: stretch;
@@ -1828,5 +1830,67 @@
 	}
 	.qp-project-list {
 		flex: none;
+	}
+}
+
+.qp-workspace .qp-library.qp-memory[hidden] {
+	display: none;
+}
+[role="dialog"].qp-discard {
+	width: min(390px, calc(100vw - 32px));
+	padding: 20px;
+	gap: 0;
+}
+.qp-discard > div:last-child {
+	justify-content: flex-end;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 16px;
+}
+.qp-icons section > div:last-of-type button {
+	min-height: 32px;
+}
+@media (max-height: 480px) {
+	.qp-icons section {
+		max-height: 65dvh;
+		overflow: auto;
+	}
+}
+@container (max-width: 390px) {
+	.qp-memory .qp-memory-compose {
+		flex-direction: column;
+		padding: 10px;
+		gap: 8px;
+	}
+	.qp-workspace .qp-library .qp-memory-compose textarea {
+		flex: none;
+		width: 100%;
+		min-height: 72px;
+	}
+}
+.qp-usage {
+	container-type: inline-size;
+}
+.qp-usage .qp-short-label {
+	display: none;
+}
+@container (max-width: 420px) {
+	.qp-usage .qp-long-label {
+		display: none;
+	}
+	.qp-usage .qp-short-label {
+		display: inline;
+	}
+	.qp-usage :is(th, td) {
+		padding: 10px 2px;
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+	}
+	.qp-usage :is(th, td):nth-last-child(2) {
+		width: 22%;
+	}
+	.qp-usage :is(th, td):last-child {
+		width: 18%;
 	}
 }

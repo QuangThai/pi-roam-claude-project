@@ -47,9 +47,11 @@ For a suggested plan, choose **Review proposals**. Review the tasks, use **Edit 
 
 ## Project settings
 
+When closing Settings or a new project form with unsaved changes, choose **Keep editing** to return or **Discard changes** to leave.
+
 General sets the default models for new coordinator and worker sessions. Choose a thinking level when the model supports one. Archive project is in General. Change or unlink the working folder in Context. Environment controls isolation and access. Overview notification badges are personal to this browser.
 
-Memory notes and switches save immediately. Expand MEMORY.md to preview or download a Markdown snapshot of the notes. Editing a note checks its last update time before replacing it. If another editor has changed it, cancel the edit and review the new text first.
+Switches save immediately. Select **Save memory** to store a new note. While the project stays open, switching tabs keeps the unsaved note. Save it before reloading or leaving the project. Expand MEMORY.md to preview or download a Markdown snapshot of the notes. Editing a note checks its last update time before replacing it. If another editor has changed it, cancel the edit and review the new text first.
 
 The Scheduled tab keeps its draft while you visit Threads and Context. Closing the tab discards the draft and leaves approved schedules intact. Times are displayed in the browser's timezone. Repeating schedules follow the server clock. Open last thread is available after a run that created a thread, unless that thread was archived.
 

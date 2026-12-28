@@ -1,3 +1,4 @@
+import { useDiscard } from "../components/discard.tsx";
 import {
 	Button,
 	IconButton,
@@ -366,6 +367,17 @@ function LibraryPage({
 	useEffect(() => {
 		if (creating) nameInput.current?.focus();
 	}, [creating]);
+	const discard = useDiscard();
+	function cancelCreation(close = false) {
+		discard.dismiss(
+			creating &&
+				!!(name.trim() || goal.trim() || icon || attached || unfinished),
+			() => {
+				resetCreation();
+				if (page || close) browseState(false);
+			},
+		);
+	}
 	function resetCreation() {
 		set("");
 		describe("");
@@ -594,10 +606,7 @@ function LibraryPage({
 			className="qp-dismiss"
 			aria-label="Close"
 			disabled={action.pending}
-			onClick={() => {
-				resetCreation();
-				browseState(false);
-			}}
+			onClick={() => cancelCreation(true)}
 		>
 			<CloseIcon />
 		</IconButton>
@@ -1014,14 +1023,9 @@ function LibraryPage({
 						details.cancel();
 						return;
 					}
-					if (creating && page) {
-						resetCreation();
-						browseState(false);
-						return;
-					}
 					if (creating) {
 						details.cancel();
-						resetCreation();
+						cancelCreation();
 					} else if (searching) {
 						details.cancel();
 						closeSearch();
@@ -1037,6 +1041,7 @@ function LibraryPage({
 							data-new={creating}
 							aria-label={creating ? "New project" : "Projects"}
 						>
+							{discard.prompt}
 							{creating && dismiss}
 							{!creating ? (
 								page ? null : (
@@ -1694,10 +1699,7 @@ function LibraryPage({
 												hierarchy="secondary"
 												density="compact"
 												type="button"
-												onClick={() => {
-													resetCreation();
-													if (page) browseState(false);
-												}}
+												onClick={() => cancelCreation()}
 											>
 												Cancel
 											</Button>

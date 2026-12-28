@@ -185,6 +185,44 @@ async function preferences() {
 		await p.locator(".qp-main .qp-frame [role=textbox]").first().waitFor();
 		const dialog = p.locator("[role=dialog].qp-settings");
 		await click("Project settings");
+		const instructions = dialog.getByLabel(/Project instructions/);
+		const initial = await instructions.inputValue();
+		for (const how of ["escape", "outside", "button"]) {
+			await instructions.fill("Unsaved instructions");
+			if (how === "escape") await p.keyboard.press("Escape");
+			else if (how === "outside") await p.mouse.click(8, 8);
+			else await click("Close settings", dialog);
+			await click("Keep editing");
+			assert.equal(await instructions.inputValue(), "Unsaved instructions");
+			await click("Close settings", dialog);
+			await click("Discard changes");
+			await dialog.waitFor({ state: "hidden" });
+			await click("Project settings");
+			assert.equal(await instructions.inputValue(), initial);
+		}
+		await instructions.fill("Change and revert");
+		await instructions.fill(initial);
+		await p.setViewportSize({ width: 320, height: 740 });
+		const nav = dialog.locator("nav");
+		await nav.getByRole("button", { name: "Notifications" }).focus();
+		await p.keyboard.press("Tab");
+		const focused = nav.locator("button:focus");
+		assert.equal(await focused.innerText(), "Memory");
+		assert.ok(
+			await focused.evaluate(
+				(e) =>
+					e.getBoundingClientRect().right <=
+					e.closest("nav").getBoundingClientRect().right + 1,
+			),
+		);
+		await p.keyboard.press("Escape");
+		await dialog.waitFor({ state: "hidden" });
+		await p.locator('button[aria-label="Project settings"]:focus').waitFor();
+		await p.setViewportSize({ width: 1440, height: 900 });
+		await click("Project settings");
+		console.log(
+			"PASS keep, discard, revert, keyboard reveal and focus after resize",
+		);
 		const row = dialog.locator(".qp-model-row").last();
 		await row.getByRole("combobox", { name: "Model", exact: true }).click();
 		await p
@@ -225,11 +263,33 @@ async function preferences() {
 		await click("Open project memory", dialog);
 		const memory = p.locator(".qp-columns > aside");
 		await memory.getByLabel("New memory").fill("Keep sample notes short");
+		const switchBack = async () => {
+			await p.getByRole("tab", { name: "Threads", exact: true }).click();
+			assert.equal(await memory.getByLabel("New memory").isVisible(), false);
+			await click("New tab");
+			await p.getByRole("menuitem", { name: "Memory", exact: true }).click();
+			await memory.getByLabel("New memory").waitFor();
+		};
+		await switchBack();
+		assert.equal(
+			await memory.getByLabel("New memory").inputValue(),
+			"Keep sample notes short",
+		);
+		await p.setViewportSize({ width: 320, height: 740 });
+		assert.ok(
+			await memory
+				.getByLabel("New memory")
+				.evaluate((e) => e.clientWidth >= 200),
+		);
+		await p.setViewportSize({ width: 1440, height: 900 });
 		await click("Save memory", memory);
+		await switchBack();
+		console.log("PASS Memory draft and tab switching during save");
 		await memory
 			.locator("p")
 			.getByText("Keep sample notes short", { exact: true })
 			.waitFor();
+		assert.equal(await memory.getByLabel("New memory").inputValue(), "");
 		await click("Edit", memory);
 		await memory.getByLabel("Edit memory").fill("Use short sample notes");
 		await click("Save changes", memory);
@@ -253,6 +313,13 @@ async function preferences() {
 		await panel.getByLabel("New tab", { exact: true }).click();
 		await p.getByRole("menuitem", { name: "Scheduled tasks" }).click();
 		await click("New schedule", panel);
+		const nameBottom = await panel
+			.getByLabel("Name", { exact: true })
+			.evaluate((e) => e.getBoundingClientRect().bottom);
+		const nextTop = await panel
+			.getByLabel("Task instructions")
+			.evaluate((e) => e.closest("label").getBoundingClientRect().top);
+		assert.ok(nextTop - nameBottom >= 12);
 		await panel.getByLabel("Name", { exact: true }).fill("Planning review");
 		await panel.getByLabel("Task instructions").fill("Review tasks");
 		await panel.getByRole("tab", { name: "Threads" }).click();
@@ -422,6 +489,16 @@ async function draft() {
 		await click("New project");
 		const name = p.getByLabel("Project name", { exact: true });
 		const goal = p.getByPlaceholder("Describe the project goal");
+		await p.setViewportSize({ width: 320, height: 740 });
+		await click("Change project icon");
+		for (const label of ["Green", "Pink", "Reset icon and color"]) {
+			const rect = await dlg
+				.getByRole("button", { name: label, exact: true })
+				.boundingBox();
+			assert.ok(rect.width >= 32 && rect.height >= 32);
+		}
+		await p.keyboard.press("Escape");
+		await p.setViewportSize({ width: 1440, height: 900 });
 		await name.fill("Unsaved demo");
 		await goal.fill("Retain this draft");
 		await click("Add project context");
@@ -446,6 +523,10 @@ async function draft() {
 			assert.ok(await dlg.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
 		}
 		await click("Cancel");
+		await click("Keep editing");
+		assert.ok(await name.inputValue());
+		await click("Cancel");
+		await click("Discard changes");
 		await click("New project");
 		assert.equal(await name.inputValue(), "");
 		assert.equal(await goal.inputValue(), "");

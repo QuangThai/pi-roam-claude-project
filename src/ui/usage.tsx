@@ -123,7 +123,10 @@ export function UsageReport({
 			<table>
 				<thead>
 					<tr>
-						<th>Conversation</th>
+						<th aria-label="Conversation">
+							<span className="qp-long-label">Conversation</span>
+							<span className="qp-short-label">Chat</span>
+						</th>
 						<th>Model</th>
 						<th>Tokens</th>
 						<th>Share</th>
