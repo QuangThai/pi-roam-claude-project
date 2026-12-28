@@ -1,4 +1,4 @@
-import type { Asset, Library, Timer } from "../../contract.ts";
+import type { Asset, Catalog, Library, Timer } from "../../contract.ts";
 export function upcoming(
 	due: number,
 	interval: Timer["plan"]["interval"],
@@ -72,6 +72,20 @@ function validEncoding(file: Asset) {
 	if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return false;
 	if (!value.endsWith("=")) return value.length % 4 !== 1;
 	return value.length >= 4 && value.length % 4 === 0;
+}
+
+/** The project's memory and file list, without file contents. */
+export function catalogOf(stored: Library): Catalog {
+	return {
+		...stored,
+		files: stored.files.map(({ content, ...file }) => ({
+			...file,
+			size: content.length,
+			bytes: ["Text", "Artifact"].includes(file.kind)
+				? new TextEncoder().encode(content).length
+				: Math.floor((content.replace(/=+$/, "").length * 3) / 4),
+		})),
+	};
 }
 
 // Validate only the new content. Previously stored files need no decoding or migration.

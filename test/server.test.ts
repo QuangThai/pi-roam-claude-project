@@ -202,6 +202,7 @@ it("keeps threads per board, deduplicates requests and restricts updates to edit
 						id: "child",
 						path: "Notes/readme.md",
 						kind: "Text",
+						content: "Read me",
 					},
 				},
 				ctx,
@@ -210,7 +211,19 @@ it("keeps threads per board, deduplicates requests and restricts updates to edit
 				ref.editLibrary({ op: "Remove", id: folder.id }, ctx),
 				/Empty this folder/,
 			);
+			const listed = (await until(ref.library, (l) => l.files.length > 1, ctx))
+				.files;
+			assert.ok(ref.fileContent);
+			assert.ok(listed.every((f) => !("content" in f)));
+			assert.equal(
+				(await ref.fileContent({ id: "child" }, ctx)).length,
+				listed.find((f) => f.id === "child")?.size,
+			);
 			await ref.editLibrary({ op: "Remove", id: "child" }, ctx);
+			await assert.rejects(
+				ref.fileContent({ id: "child" }, ctx),
+				/file was removed/,
+			);
 			await ref.editLibrary({ op: "Remove", id: folder.id }, ctx);
 			const note = { op: "Remember" as const, id: "n", text: "Use blue" };
 			await ref.editLibrary(note, ctx);

@@ -15,6 +15,7 @@ import { Choice, projectOptions } from "../choice.tsx";
 import { Board, type Mail } from "../../../contract.ts";
 import { workflowRequest } from "../../core/workflow.ts";
 import { WorkflowPanel } from "../workflow-panel.tsx";
+import { useDraft } from "../use-draft.ts";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import {
 	AgentConversation,
@@ -37,7 +38,9 @@ export function ProjectMail({
 	view,
 	change,
 	notify,
+	draftKey,
 }: Props & {
+	draftKey: (field: string) => string;
 	session: SessionId;
 	view: "messages" | "workflows" | null;
 	change: (view: "messages" | "workflows" | null) => void;
@@ -53,9 +56,10 @@ export function ProjectMail({
 		check = useAction(held),
 		sync = useAction(held);
 	const open = view !== null;
-	const [body, edit] = useState(""),
-		[target, to] = useState(""),
-		[mode, setMode] = useState<Mail["mode"] | "Repository" | "Manage threads">(
+	const [body, edit] = useDraft(draftKey("message"), ""),
+		[target, to] = useDraft(draftKey("message.target"), ""),
+		[mode, setMode] = useDraft<Mail["mode"] | "Repository" | "Manage threads">(
+			draftKey("message.mode"),
 			"Message",
 		),
 		[mail, setMail] = useState<Mail[]>([]),
@@ -79,7 +83,7 @@ export function ProjectMail({
 			? (visit.held.data.activity.summary as SessionSummary | null)?.answeredAt
 			: 0;
 	const last = useRef(0);
-	const draft = useRef(false);
+	const draft = useRef(!!body);
 	const names = JSON.stringify(rows.map((r) => [r.thing, r.name]));
 	const workflows = view === "workflows";
 	const [plan, propose] = useState<ReturnType<typeof workflowRequest>>();
@@ -225,7 +229,6 @@ export function ProjectMail({
 							hierarchy="tertiary"
 							density="compact"
 							type="button"
-							aria-pressed={workflows}
 							onClick={() => change(workflows ? "messages" : "workflows")}
 						>
 							{workflows ? "Back to messages" : "Workflows"}
@@ -250,6 +253,7 @@ export function ProjectMail({
 							workspace={workspace}
 							rows={rows}
 							model={fallback}
+							draftKey={draftKey("workflow")}
 							proposal={plan}
 							clear={() => propose(undefined)}
 						/>

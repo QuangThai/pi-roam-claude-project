@@ -1,6 +1,6 @@
 {
   "name": "pi-roam-project",
-  "version": "0.17.8",
+  "version": "0.17.9",
   "description": "Coordinate independent threads from one project conversation in Pi Roam.",
   "author": "Nguyen Quang Thai",
   "license": "MIT",
@@ -51,7 +51,8 @@
     "test:components": "node scripts/e2e/components.mjs",
     "test:controls": "node scripts/e2e/controls.mjs --seed",
     "test:background": "node scripts/e2e/background.mjs",
-    "test:library": "node scripts/e2e/library.mjs"
+    "test:library": "node scripts/e2e/library.mjs",
+    "test:recovery": "node scripts/e2e/recovery.mjs"
   },
   "keywords": [
     "pi-roam-plugin"

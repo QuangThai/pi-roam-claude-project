@@ -1,4 +1,4 @@
-import type { Runs } from "../../contract.ts";
+import type { Batch, Runs } from "../../contract.ts";
 export const emptyProof: Runs[number]["proof"] = {
 	checks: "Not run",
 	files: "",
@@ -59,4 +59,34 @@ export function finish(
 		),
 		limit,
 	);
+}
+/** Finished batches give way to new ones, so the limit counts work that still needs attention. */
+export function recentBatches(batches: readonly Batch[]) {
+	return batches.filter(
+		(b, i) => b.state !== "Delivered" || i >= batches.length - 10,
+	);
+}
+/** One worker that cannot be reached must not fail the action of another. */
+export async function sendReady(
+	runs: Runs,
+	owner: string,
+	send: (request: string) => Promise<unknown>,
+	own?: string,
+) {
+	let failure: { error: unknown } | undefined;
+	for (const run of runs) {
+		if (
+			run.owner !== owner ||
+			!run.approved ||
+			run.state !== "Active" ||
+			run.baseline !== -1
+		)
+			continue;
+		try {
+			await send(run.request);
+		} catch (error) {
+			if (run.request === own) failure = { error };
+		}
+	}
+	if (failure) throw failure.error;
 }

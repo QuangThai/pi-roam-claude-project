@@ -111,6 +111,7 @@ it("adds, filters and resolves a thread and hides controls for readers", async (
 					coordinate: async () => null,
 					controls: () => standInValue<never[]>([]).watch(self),
 					scheduleZone: async () => "UTC",
+					fileContent: async () => "",
 					timers: () => standInValue<never[]>([]).watch(self),
 					library: () =>
 						standInValue({

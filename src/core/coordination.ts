@@ -7,6 +7,8 @@ export function planLines(answer: string, key: string) {
 		.split(/\r?\n/)
 		.map((l) => l.trim())
 		.filter(Boolean);
+	// The coordinator may end a plan with one durable note. It is not a task.
+	if (lines.length > 1 && /^MEMORY:/i.test(lines.at(-1) ?? "")) lines.pop();
 	if (
 		!lines.length ||
 		lines.length > 8 ||

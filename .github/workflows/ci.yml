@@ -23,6 +23,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run lint
+      - run: npx biome format plugin.ts contract.ts server.ts web.tsx src test scripts/e2e
       - run: npm test
       - run: npm run test:page
       - run: npm pack --dry-run --ignore-scripts

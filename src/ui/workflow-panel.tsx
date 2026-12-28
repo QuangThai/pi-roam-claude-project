@@ -2,14 +2,32 @@ import { poll } from "./poll.ts";
 import { Button, Input, TextArea } from "@earendil-works/elanor-react";
 import type { ThingId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, useAction, useLinks } from "@earendil-works/pi-roam/v1/web";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Choice, projectOptions } from "./choice.tsx";
 import type { Timer, Workflow } from "../../contract.ts";
 import type { Props } from "./board-types.ts";
+import { useDraft } from "./use-draft.ts";
 import type { workflowRequest } from "../core/workflow.ts";
 
 type Row = { target: string; title: string; after: number };
+type Draft = { title: string; jobs: Row[] };
 const blank = (): Row => ({ target: "", title: "", after: -1 });
+const suggestion = (
+	proposal: NonNullable<ReturnType<typeof workflowRequest>>,
+	rows: { thing: ThingId; name: string }[],
+): Draft => ({
+	title: "",
+	jobs: proposal.map((p) => {
+		const matches = rows.filter(
+			(r) => r.name.toLowerCase() === p.name.toLowerCase(),
+		);
+		return {
+			target: matches.length === 1 ? (matches[0]?.thing ?? "") : "",
+			title: p.title,
+			after: p.after,
+		};
+	}),
+});
 export function WorkflowPanel({
 	held,
 	workspace,
@@ -17,33 +35,47 @@ export function WorkflowPanel({
 	model,
 	proposal,
 	clear,
+	draftKey,
 }: Pick<Props, "held" | "workspace"> & {
 	rows: { thing: ThingId; name: string }[];
 	model: Timer["plan"]["model"];
 	proposal: ReturnType<typeof workflowRequest>;
 	clear: () => void;
+	draftKey: string;
 }) {
 	const write = held.can.write,
 		action = useAction(held),
 		sync = useAction(held),
 		nav = useLinks();
 	const [flows, set] = useState<Workflow[]>([]),
-		[editing, edit] = useState(!!proposal),
-		[title, rename] = useState(""),
 		[confirm, ask] = useState("");
-	const [jobs, change] = useState<Row[]>(
-		() =>
-			proposal?.map((p) => {
-				const matches = rows.filter(
-					(r) => r.name.toLowerCase() === p.name.toLowerCase(),
-				);
-				return {
-					target: matches.length === 1 ? (matches[0]?.thing ?? "") : "",
-					title: p.title,
-					after: p.after,
-				};
-			}) ?? [blank()],
-	);
+	// A suggestion is shown first. An unfinished workflow stays saved behind "Continue draft".
+	const [own, saveOwn] = useDraft<Draft | null>(draftKey, null),
+		[suggested, offer] = useDraft<Draft | null>(
+			draftKey && `${draftKey}.suggested`,
+			null,
+		),
+		[resting, rest] = useState(false);
+	useLayoutEffect(() => {
+		if (!proposal) return;
+		offer(suggestion(proposal, rows));
+		clear();
+	});
+	const draft = suggested ?? (resting ? null : own);
+	const editing = draft !== null;
+	const { title, jobs } = draft ?? { title: "", jobs: [] };
+	const save = (next: Draft) => {
+		rest(false);
+		if (suggested) offer(next);
+		else saveOwn(next);
+	};
+	const finish = () => {
+		rest(!!suggested);
+		if (suggested) offer(null);
+		else saveOwn(null);
+	};
+	const rename = (next: string) => save({ title: next, jobs });
+	const change = (next: Row[]) => save({ title, jobs: next });
 	const [revision, refresh] = useState(0);
 	useEffect(() => {
 		if (!write) return;
@@ -85,26 +117,23 @@ export function WorkflowPanel({
 			refresh((n) => n + 1);
 			ask("");
 			if (op === "Review") {
-				clear();
-				edit(false);
-				rename("");
-				change([blank()]);
+				finish();
 			}
 		});
 	return (
 		<section className="qp-flow" aria-label="Cross-project workflows">
-			<div className="qp-line">
-				{!editing && (
+			{!editing && (
+				<div className="qp-actions">
 					<Button
 						hierarchy="secondary"
 						density="compact"
 						type="button"
-						onClick={() => edit(true)}
+						onClick={() => save(own ?? { title: "", jobs: [blank()] })}
 					>
-						New workflow
+						{own ? "Continue draft" : "New workflow"}
 					</Button>
-				)}
-			</div>
+				</div>
+			)}
 			{!editing && !flows.length && (
 				<small>
 					Assign work to other projects and bring their reports back here.
@@ -165,7 +194,7 @@ export function WorkflowPanel({
 							)}
 						</article>
 					))}
-					<div>
+					<div className="qp-actions">
 						<Button
 							hierarchy="secondary"
 							density="compact"
@@ -190,12 +219,7 @@ export function WorkflowPanel({
 							hierarchy="secondary"
 							density="compact"
 							type="button"
-							onClick={() => {
-								edit(false);
-								clear();
-								change([blank()]);
-								rename("");
-							}}
+							onClick={finish}
 						>
 							Cancel
 						</Button>
@@ -234,55 +258,59 @@ export function WorkflowPanel({
 										<small>Checks · {j.checks}</small>
 									</>
 								)}
-								<Button
-									hierarchy="secondary"
-									density="compact"
-									type="button"
-									onClick={() =>
-										nav.open({ kind: "thing", workspace, thing: j.target })
-									}
-								>
-									Open project
-								</Button>
-								{j.result && (
+								<div className="qp-actions">
 									<Button
 										hierarchy="secondary"
 										density="compact"
 										type="button"
-										disabled={
-											action.pending ||
-											held.data.library.entries.some((e) => e.id === j.key)
-										}
 										onClick={() =>
-											action.run((ctx) =>
-												write.editLibrary(
-													{
-														op: "Remember",
-														id: j.key,
-														text: j.result.slice(0, 3000),
-														source: `${j.name} · ${j.title}`.slice(0, 240),
-													},
-													ctx,
-												),
-											)
+											nav.open({ kind: "thing", workspace, thing: j.target })
 										}
 									>
-										{held.data.library.entries.some((e) => e.id === j.key)
-											? "Saved to memory"
-											: "Save report to memory"}
+										Open project
 									</Button>
-								)}
+									{j.result && (
+										<Button
+											hierarchy="secondary"
+											density="compact"
+											type="button"
+											disabled={
+												action.pending ||
+												held.data.library.entries.some((e) => e.id === j.key)
+											}
+											onClick={() =>
+												action.run((ctx) =>
+													write.editLibrary(
+														{
+															op: "Remember",
+															id: j.key,
+															text: j.result.slice(0, 3000),
+															source: `${j.name} · ${j.title}`.slice(0, 240),
+														},
+														ctx,
+													),
+												)
+											}
+										>
+											{held.data.library.entries.some((e) => e.id === j.key)
+												? "Saved to memory"
+												: "Save report to memory"}
+										</Button>
+									)}
+								</div>
 							</article>
 						))}
 						{f.note && <p>{f.note}</p>}
 						{f.state === "Review" && (
-							<>
-								<small>
-									Approving starts these workers under your account in each
-									project. Each uses its own project context. Reports return
-									here and the coordinator receives up to 2,000 characters per
-									task. Review all destinations and shared excerpts.
-								</small>
+							<small>
+								Approving starts these workers under your account in each
+								project. Each uses its own project context. Reports return here
+								and the coordinator receives up to 2,000 characters per task.
+								Review all destinations and shared excerpts.
+							</small>
+						)}
+						<div className="qp-actions">
+							{f.state === "Review" && (
 								<Button
 									hierarchy="primary"
 									density="compact"
@@ -292,39 +320,39 @@ export function WorkflowPanel({
 								>
 									Approve workflow
 								</Button>
-							</>
-						)}
-						{f.state === "Blocked" &&
-							!f.jobs.some((j) => j.status === "Failed") && (
+							)}
+							{f.state === "Blocked" &&
+								!f.jobs.some((j) => j.status === "Failed") && (
+									<Button
+										hierarchy="secondary"
+										density="compact"
+										type="button"
+										disabled={action.pending}
+										onClick={() => send("Resume", f.id)}
+									>
+										Resume workflow
+									</Button>
+								)}
+							{["Review", "Running", "Blocked"].includes(f.state) && (
 								<Button
 									hierarchy="secondary"
 									density="compact"
 									type="button"
 									disabled={action.pending}
-									onClick={() => send("Resume", f.id)}
+									onClick={() =>
+										f.state === "Review" || confirm === f.id
+											? send("Cancel", f.id)
+											: ask(f.id)
+									}
 								>
-									Resume workflow
+									{f.state === "Review"
+										? "Discard"
+										: confirm === f.id
+											? "Confirm cancellation"
+											: "Cancel workflow"}
 								</Button>
 							)}
-						{["Review", "Running", "Blocked"].includes(f.state) && (
-							<Button
-								hierarchy="secondary"
-								density="compact"
-								type="button"
-								disabled={action.pending}
-								onClick={() =>
-									f.state === "Review" || confirm === f.id
-										? send("Cancel", f.id)
-										: ask(f.id)
-								}
-							>
-								{f.state === "Review"
-									? "Discard"
-									: confirm === f.id
-										? "Confirm cancellation"
-										: "Cancel workflow"}
-							</Button>
-						)}
+						</div>
 						{confirm === f.id && (
 							<small>
 								Stops future dispatch and report collection. Already submitted

@@ -1,7 +1,7 @@
 import { readDraft, writeDraft } from "./drafts.ts";
 import { Button, Search, Switch, TextArea } from "@earendil-works/elanor-react";
 import { ErrorLine, useAction } from "@earendil-works/pi-roam/v1/web";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Ideas } from "./autonomy.tsx";
 import type { Props } from "./board-types.ts";
 
@@ -24,14 +24,37 @@ export function Memory({ held, hidden, draftKey }: Panel) {
 		"",
 		...entries.map((e) => `- ${e.text.replaceAll("\n", "\n  ")}`),
 	].join("\n");
-	const filtered = entries.filter((e) =>
-		e.text.toLowerCase().includes(query.trim().toLowerCase()),
+	// A search never hides the note being edited.
+	const filtered = entries.filter(
+		(e) =>
+			e.id === editing?.id ||
+			e.text.toLowerCase().includes(query.trim().toLowerCase()),
 	);
+	const root = useRef<HTMLElement>(null);
+	const edited = useRef("");
+	useLayoutEffect(() => {
+		if (editing) {
+			edited.current = editing.id;
+			root.current
+				?.querySelector<HTMLElement>('[aria-label="Edit memory"]')
+				?.focus();
+			return;
+		}
+		if (!edited.current) return;
+		const note = Array.from(
+			root.current?.querySelectorAll<HTMLElement>("[data-note]") ?? [],
+		).find((n) => n.dataset.note === edited.current);
+		edited.current = "";
+		(
+			note?.querySelector<HTMLElement>("button") ??
+			root.current?.querySelector<HTMLElement>('[aria-label="Search memory"]')
+		)?.focus();
+	}, [editing]);
 
 	const action = useAction(held),
 		write = held.can.write;
 	return (
-		<section className="qp-library qp-memory" hidden={hidden}>
+		<section ref={root} className="qp-library qp-memory" hidden={hidden}>
 			<h3>Memory</h3>
 			<Ideas held={held} />
 			<label className="qp-rule">
@@ -101,7 +124,7 @@ export function Memory({ held, hidden, draftKey }: Panel) {
 				<small>No matching notes.</small>
 			)}
 			{[...filtered].reverse().map((e) => (
-				<article key={e.id}>
+				<article key={e.id} data-note={e.id}>
 					{editing?.id === e.id ? (
 						<>
 							<small>Previous version</small>

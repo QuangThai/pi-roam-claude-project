@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.17.9]
+
+- Send file names without contents and load a file when it is opened. Large projects no longer disconnect Pi Roam. Long project lists finish loading sooner, and a slow list offers Reload page.
+- Keep unsaved documents, worker reports, project messages and workflows after switching views or reloading the tab. A workflow suggested by the coordinator opens first and Continue draft returns to your own.
+- Confirm before removing a file, so a double click cannot delete it.
+- Release an assignment whose worker session was archived or removed. Stop all waits for a worker that is starting.
+- Keep one failed dispatch from marking another finished worker as failed. Continue combining reports after many batches.
+- Retry Start threads without skipping an assignment.
+- Treat "Blocked: none" as no question, accept a plan that ends with a memory line and keep the future date of a schedule after Run now.
+- Align worker headers, tabs, action rows, settings, workflow forms and Projects controls in both themes. Show one focus ring on every text field.
+- Remove the unlabeled session tools button and the second session heading it opened. Open full session in the Coordinator and thread menus leads to Pi's own page.
+- Keep the project path visible while a worker is open. Show rename errors inside the dialog.
+- Keep an edited memory note visible during a search and return focus after editing. Escape closes only the task editor.
+
 ## [0.17.8]
 
 - Reveal invalid settings across sections and keep focused editors visible on resize.

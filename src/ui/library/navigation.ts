@@ -8,9 +8,25 @@ export const projectRequested = "quangthai.project.open";
 export function projectScope(workspace: string, person: string) {
 	return `quangthai.project.last.${workspace}.${person}`;
 }
+// Every project card and rail row reads several flags on each render. Keep them in memory. The rail and the board can
+// be separate bundles, so a write is announced on the window, and another tab's write arrives as a storage event.
+const flags = new Map<string, string | null>();
+if (typeof window !== "undefined") {
+	window.addEventListener(railChanged, (event) => {
+		flags.delete((event as CustomEvent<string>).detail);
+	});
+	window.addEventListener("storage", (event) => {
+		if (event.key) flags.delete(event.key);
+		else flags.clear();
+	});
+}
 export function readFlag(key: string) {
+	const known = flags.get(key);
+	if (known !== undefined) return known;
 	try {
-		return localStorage.getItem(key);
+		const value = localStorage.getItem(key);
+		flags.set(key, value);
+		return value;
 	} catch {
 		return null;
 	}

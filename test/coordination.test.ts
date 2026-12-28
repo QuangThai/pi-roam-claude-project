@@ -154,3 +154,29 @@ it("only pauses for explicit waiting or blocked markers", () => {
 	assert.equal(needsReply("Is the work done?"), false);
 	assert.equal(needsReply("> WAITING: quoted text"), false);
 });
+
+it("keeps a plan that ends with a memory suggestion", () => {
+	const plain = planLines("TASK: UI\nTASK: API", "a");
+	assert.equal(plain.length, 2);
+	assert.deepEqual(
+		planLines("TASK: UI\nTASK: API\n\nMEMORY: Use blue.", "a"),
+		plain,
+	);
+	assert.deepEqual(planLines("MEMORY: Use blue.\nTASK: UI", "a"), []);
+	assert.deepEqual(planLines("MEMORY: Use blue.", "a"), []);
+});
+it("asks the user only when a report names a blocker", () => {
+	for (const text of [
+		"Blocked: none",
+		"Done.\nBLOCKED: None.",
+		"WAITING: n/a",
+		"Waiting: nothing",
+	])
+		assert.equal(needsReply(text), false, text);
+	for (const text of [
+		"BLOCKED: Which viewport?",
+		"WAITING: none of the options work. Which one?",
+		"BLOCKED:",
+	])
+		assert.ok(needsReply(text), text);
+});

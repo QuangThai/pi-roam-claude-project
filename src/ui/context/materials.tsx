@@ -23,9 +23,12 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { useRef, useState } from "react";
 import { Choice } from "../choice.tsx";
+import { useDraft } from "../use-draft.ts";
 import { Files } from "../files.tsx";
 import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { type Props, none } from "../board-types.ts";
+
+const noDocument = { name: "", content: "" };
 
 export function ResourceLinks({
 	sort,
@@ -172,7 +175,9 @@ export function Materials({
 	workspace,
 	held,
 	repositories,
+	draftKey,
 }: Pick<Props, "workspace" | "held"> & {
+	draftKey: string;
 	instructions: React.ReactNode;
 	repositories: React.ReactNode;
 }) {
@@ -182,8 +187,8 @@ export function Materials({
 	const action = useAction(held);
 	const links = useLinks();
 	const [query, search] = useState("");
-	const [name, setName] = useState("");
-	const [content, setContent] = useState("");
+	const [document, draft] = useDraft(draftKey, noDocument);
+	const { name, content } = document;
 	const write = held.can.write;
 	const docs =
 		all.kind === "ready"
@@ -218,7 +223,7 @@ export function Materials({
 	const [uploading, upload] = useState(false);
 	const [linking, showLink] = useState(false);
 	const addMenu = usePopup();
-	const [adding, add] = useState(false);
+	const [adding, add] = useState(document !== noDocument);
 	const counts: Record<string, number> = {
 		Images: held.data.library.files.filter((f) => f.kind === "Image").length,
 		Documents:
@@ -607,8 +612,7 @@ export function Materials({
 									ctx,
 								);
 								await write.reference({ thing, state: "Linked" }, ctx);
-								setName("");
-								setContent("");
+								draft(noDocument);
 								add(false);
 							});
 						}}
@@ -618,13 +622,13 @@ export function Materials({
 							required
 							placeholder="Name"
 							value={name}
-							onChange={(e) => setName(e.target.value)}
+							onChange={(e) => draft({ ...document, name: e.target.value })}
 						/>
 						<TextArea
 							aria-label="Document content"
 							placeholder="Markdown"
 							value={content}
-							onChange={(e) => setContent(e.target.value)}
+							onChange={(e) => draft({ ...document, content: e.target.value })}
 						/>
 						<Button
 							hierarchy="primary"

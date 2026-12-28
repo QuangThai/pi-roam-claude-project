@@ -107,5 +107,8 @@ export function repositoryPath(path: string) {
 }
 
 export function needsReply(report: string) {
-	return /^(?:BLOCKED:|WAITING:)/im.test(report);
+	// "Blocked: none" is a finished report, not a question.
+	return /^(?:BLOCKED|WAITING):(?![ \t]*(?:none|no|nothing|n\/a)[ \t.]*$)/im.test(
+		report,
+	);
 }

@@ -105,7 +105,10 @@ export function ProjectPreferences({
 					Open project memory
 				</Button>
 				<label>
-					Decisions and notes
+					Decisions and notes{" "}
+					<small className="qp-count">
+						{prefs.notes.length.toLocaleString("en")} / 12,000
+					</small>
 					<TextArea
 						rows={4}
 						maxLength={12000}

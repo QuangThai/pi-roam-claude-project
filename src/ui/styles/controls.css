@@ -521,31 +521,31 @@
 	}
 	.qt-project.qp-workspace .qp-tabs:has(.qp-close-extra) .qp-tab-list {
 		gap: 2px;
-		flex: 0 1 auto;
+		flex: 1 1 0;
 	}
 }
-@container (max-width: 360px) {
-	.qt-project.qp-workspace .qp-line.qp-tabs:has(.qp-close-extra) {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto auto;
-		height: auto;
-		padding-block: 6px;
-	}
-	.qt-project.qp-workspace .qp-tabs:has(.qp-close-extra) .qp-tab-list {
-		justify-self: stretch;
-		max-width: 100%;
-	}
+/* Three tabs and four icon buttons still fit one row at 360px. */
+@container (max-width: 370px) {
 	.qt-project.qp-workspace
 		.qp-tabs:has(.qp-close-extra)
 		.qp-tab-list
 		> button[role="tab"] {
 		padding-inline: 4px;
-		flex: 1 0 auto;
 	}
 	.qt-project.qp-workspace
 		.qp-tabs:has(.qp-close-extra)
-		:is(.qp-phone-settings, .qp-grow) {
-		grid-column: 2;
+		> button:not(.qp-tab-list *) {
+		flex-basis: 28px;
+		width: 28px;
+		min-width: 28px;
+	}
+}
+@container (max-width: 330px) {
+	.qt-project.qp-workspace
+		.qp-tabs:has(.qp-close-extra)
+		.qp-tab-list
+		> button[role="tab"] {
+		padding-inline: 2px;
 	}
 }
 /* One inset for the overview. Keep nested metadata inside the row. */
@@ -617,20 +617,6 @@
 		grid-row: 1;
 		grid-column: 3;
 	}
-}
-.qp-rename-dialog form {
-	display: grid;
-	grid-template-columns: 1fr auto;
-	gap: 10px;
-	margin-top: 12px;
-}
-.qp-rename-dialog input {
-	grid-column: 1 / -1;
-	min-width: 0;
-	width: 100%;
-}
-.qp-rename-dialog button[type="submit"] {
-	justify-self: end;
 }
 .qp-worker-head button.qp-options {
 	letter-spacing: normal;
@@ -1052,10 +1038,7 @@
 }
 .qt-project.qp-sheet .qp-library-heading button[data-icon-button],
 .qt-project.qp-sheet .qp-sources button[aria-label="Add project context"],
-.qt-project.qp-workspace
-	.qp-settings
-	header
-	button[aria-label="Close settings"] {
+.qt-project.qp-workspace .qp-settings-head button[aria-label="Close settings"] {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -1068,15 +1051,15 @@
 	flex: 0 0 var(--qp-icon-size);
 }
 @container project-list (max-width: 370px) {
-	.qt-project.qp-sheet .qp-library-top h2 {
+	.qt-project .qp-library-top h2 {
 		min-height: var(--qp-icon-size);
 		display: flex;
 		align-items: center;
 	}
-	.qt-project.qp-sheet .qp-library-top {
+	.qt-project .qp-library-top {
 		gap: 4px;
 	}
-	.qt-project.qp-sheet .qp-library-top button.qp-primary {
+	.qt-project .qp-library-top button.qp-primary {
 		min-height: var(--qp-icon-size);
 		padding: 6px 10px;
 	}
@@ -1314,4 +1297,275 @@
 	top: 50%;
 	transform: translateY(-50%);
 	border-radius: 50%;
+}
+
+/* One row of actions: an 8px gap, one height and one baseline. */
+.qp-actions,
+.qp-ask,
+.qp-form-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+.qp-form-actions {
+	justify-content: flex-end;
+}
+.qt-project .qp-library .qp-actions {
+	margin-block: 4px;
+}
+.qt-project .qp-library .qp-actions > a {
+	padding-inline: 0;
+	margin-inline-end: 4px;
+}
+.qp-empty .qp-actions {
+	justify-content: center;
+	margin-top: 12px;
+}
+.qt-project.qp-workspace
+	:is(.qp-actions, .qp-ask, .qp-form-actions)
+	> button[data-density]:not(.qp-frame *) {
+	margin: 0;
+	min-height: var(--qp-control-height);
+	padding-inline: 10px;
+	font-size: 13px;
+}
+.qt-project.qp-workspace .qp-ask > input {
+	flex: 1 1 12rem;
+	margin: 0;
+}
+.qt-project.qp-workspace button.qp-danger[data-hierarchy] {
+	color: var(--semantic-color-text-negative);
+}
+.qt-project .qp-remote .qp-lookup .qp-form-actions {
+	justify-content: flex-start;
+}
+.qp-rename-dialog form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+	margin-top: 12px;
+}
+
+/* One disclosure marker. */
+.qt-project details:not(.qp-frame *) > summary {
+	list-style: none;
+}
+.qt-project details:not(.qp-frame *) > summary::-webkit-details-marker {
+	display: none;
+}
+.qt-project details:not(.qp-frame *) > summary::before {
+	content: "";
+	display: inline-block;
+	flex: none;
+	width: 6px;
+	height: 6px;
+	border: 0 solid;
+	border-width: 0 1.5px 1.5px 0;
+	transform: rotate(-45deg);
+	margin: 0 10px 2px 2px;
+}
+.qt-project details[open]:not(.qp-frame *) > summary::before {
+	transform: rotate(45deg);
+	margin-bottom: 4px;
+}
+.qp-workspace .qp-library summary:has(> time) {
+	display: flex;
+	align-items: baseline;
+	overflow-wrap: anywhere;
+}
+.qp-library summary > time {
+	float: none;
+	flex: none;
+	margin-inline-start: auto;
+	padding-inline-start: 12px;
+}
+.qp-workspace .qp-context .qp-group > summary {
+	padding-inline: 0;
+}
+
+/* The row highlight extends past the text, so the text stays on the panel edge. */
+.qp-workspace .qp-columns aside .qp-tab-panel > .qp-group > .qp-thread {
+	margin-inline: -8px;
+}
+.qp-workspace .qp-columns aside .qp-tab-panel > .qp-group .qp-item {
+	padding-inline: 8px;
+}
+.qp-workspace .qp-group summary small {
+	background: none;
+	padding: 0;
+	min-width: 0;
+}
+
+/* The field draws one focus ring around its icon and text. */
+.qt-project .qp-search-field input[type="search"]:focus-visible {
+	outline: none;
+	box-shadow: none;
+}
+.qt-project .qp-search-field:focus-within,
+.qt-project
+	:is(textarea, input):not(
+		.qp-frame *,
+		.qp-search-field *,
+		[type="checkbox"],
+		[type="radio"]
+	):focus-visible {
+	/* biome-ignore lint/complexity/noImportantStyles: A theme can blend the ring into the border, which leaves no focus mark. */
+	outline: 2px solid var(--semantic-color-text-information) !important;
+	outline-offset: -2px;
+	box-shadow: none;
+}
+
+/* Worker header: the title takes the free space and the status stays centered with the buttons. */
+.qp-workspace .qp-worker-head > small[data-run="idle"] {
+	display: none;
+}
+.qp-workspace .qp-columns .qp-worker-head[data-bound="true"] > strong {
+	display: block;
+	flex: 1 1 0;
+	margin: 0;
+}
+.qp-workspace .qp-columns .qp-worker-head > button:first-child {
+	margin: 0;
+}
+.qp-workspace .qp-columns .qp-worker-head .qp-report-trigger {
+	box-sizing: border-box;
+	height: 32px;
+	margin: 0;
+}
+.qp-workspace .qp-worker-head .qp-dropdown {
+	align-self: center;
+	min-height: 32px;
+	margin: 0;
+}
+@container (max-width: 560px) {
+	.qp-workspace
+		.qp-columns
+		aside[data-options="true"]
+		.qp-worker-head
+		.qp-dropdown {
+		order: 6;
+		flex: 1 0 100%;
+	}
+}
+.qp-workspace .qp-columns aside .qp-tab-panel > .qp-run {
+	padding-inline: 0;
+}
+.qp-workspace .qp-run > button[data-density] {
+	margin: 0 8px 8px 0;
+	min-height: 32px;
+}
+.qp-workspace .qp-run summary {
+	min-height: 32px;
+	line-height: 32px;
+	margin: 0;
+	font-size: 14px;
+}
+
+/* Messages and workflows share the panel edge. */
+.qp-workspace .qp-mail-head
+	> button[data-hierarchy="tertiary"]:not([data-icon-button]) {
+	margin-inline-start: -10px;
+}
+.qp-workspace .qp-flow .qp-line {
+	padding: 0;
+}
+
+/* Projects header: one control height. */
+.qt-project .qp-project-list
+	.qp-library-top
+	:is(button[data-hierarchy], .qp-search-field) {
+	box-sizing: border-box;
+	height: var(--qp-icon-size);
+	min-height: var(--qp-icon-size);
+	border-radius: 8px;
+	padding-block: 0;
+}
+.qt-project .qp-project-list .qp-library-top button[data-icon-button] {
+	width: var(--qp-icon-size);
+	min-width: var(--qp-icon-size);
+	flex-basis: var(--qp-icon-size);
+}
+.qt-project .qp-project-list .qp-library-top .qp-project-search {
+	margin-inline-start: 8px;
+}
+@container project-list (max-width: 650px) {
+	.qt-project .qp-project-list .qp-library-top .qp-project-search {
+		margin-inline-start: 0;
+	}
+}
+.qt-rail > button[data-density] {
+	box-sizing: border-box;
+	height: 32px;
+	min-height: 32px;
+}
+.qp-library button.qp-show-more[data-density] {
+	min-height: 32px;
+	padding-inline: 12px;
+}
+
+/* Settings: one label size, one heading size and a shared edge. */
+.qp-settings .qp-profile > span {
+	font-size: 14px;
+}
+.qp-workspace .qp-settings .qp-prefs h3:not(:first-child),
+.qp-workspace
+	.qp-settings
+	.qp-prefs
+	:is(.qp-location-rule strong, .qp-background h3) {
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 20px;
+}
+.qp-workspace .qp-settings .qp-prefs label.qp-rule:has(+ small) {
+	border-bottom: 0;
+	padding-bottom: 4px;
+}
+.qp-settings .qp-model-row button[role="combobox"] {
+	margin-inline-end: -8px;
+}
+@media (max-width: 600px) {
+	.qp-settings .qp-model-row button[role="combobox"] {
+		margin-inline: -8px 0;
+	}
+}
+.qt-project details:not(.qp-frame *) > div.qp-actions {
+	border-bottom: 0;
+	padding-block: 4px;
+}
+.qp-workspace .qp-columns aside .qp-tab-panel > .qp-todos {
+	margin-top: 8px;
+}
+.qp-list-status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	padding-bottom: 12px;
+}
+/* A chat column too narrow for the full session name, such as beside an open sidebar, uses the short one. */
+.qp-workspace .qp-toolbar {
+	container: project-toolbar / inline-size;
+}
+@container project-toolbar (max-width: 260px) {
+	.qp-session-name {
+		display: none;
+	}
+	.qp-chat-name {
+		display: inline;
+	}
+}
+.qp-workspace .qp-settings .qp-advanced > .qp-automation {
+	margin-top: var(--qp-group-gap);
+}
+.qp-workspace .qp-mail .qp-flow > small {
+	color: var(--qp-muted);
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 18px;
+}
+.qp-workspace .qp-settings .qp-automation > small {
+	color: var(--qp-muted);
+	line-height: 18px;
 }

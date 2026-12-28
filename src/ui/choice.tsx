@@ -70,6 +70,7 @@ export function Choice({
 				className="qp-dropdown"
 				aria-label={label}
 				data-choice={value}
+				title={items.find((item) => item.value === value)?.label}
 			>
 				<Dropdown.Value className="qp-dropdown-text" />
 				<Dropdown.Icon />

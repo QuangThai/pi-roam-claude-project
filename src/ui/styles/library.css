@@ -6,13 +6,13 @@
 	background: var(--semantic-color-background-canvas);
 	color: var(--semantic-color-text-primary);
 }
-.qp-page main.qp-library {
+.qp-page > .qp-library {
 	margin: auto;
 	max-width: 1180px;
 	height: 100%;
 	padding: clamp(24px, 4vw, 48px) clamp(18px, 4vw, 56px) 0;
 }
-.qp-page main.qp-library,
+.qp-page > .qp-library,
 .qp-sheet.qt-project.qp-library[data-new="false"] {
 	display: flex;
 	flex-direction: column;
@@ -548,7 +548,7 @@
 	padding-inline-end: 46px;
 }
 .qp-settings nav svg,
-.qp-settings header > button svg {
+.qp-settings-head > button svg {
 	width: var(--semantic-dimension-size-icon, 1rem);
 	height: var(--semantic-dimension-size-icon, 1rem);
 }
@@ -759,6 +759,7 @@
 .qp-title-action > svg {
 	transform: rotate(-90deg);
 	width: 14px;
+	height: 14px;
 	opacity: 0.65;
 	flex: none;
 }
@@ -945,7 +946,7 @@
 	overflow-wrap: anywhere;
 }
 @media (max-width: 540px) {
-	.qp-page main.qp-library {
+	.qp-page > .qp-library {
 		padding: 24px 16px;
 	}
 }
@@ -1232,13 +1233,6 @@
 	padding: 7px 0;
 	color: inherit;
 }
-.qp-memory-file summary:before {
-	content: "+";
-	color: var(--qp-muted);
-}
-.qp-memory-file[open] summary:before {
-	content: "−";
-}
 .qp-memory-file summary small {
 	margin-left: auto;
 }
@@ -1412,6 +1406,7 @@
 }
 .qp-workspace .qp-settings .qp-name-action svg {
 	width: 15px;
+	height: 15px;
 	flex: none;
 	transform: rotate(180deg);
 }
@@ -1911,7 +1906,7 @@
 	margin-inline-start: 8px;
 	color: var(--qp-muted);
 }
-.qp-settings header strong {
+.qp-settings-head strong {
 	min-width: 0;
 }
 .qp-schedules small[role="alert"],

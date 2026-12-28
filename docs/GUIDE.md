@@ -47,7 +47,7 @@ For a suggested plan, choose **Review proposals**. Review the tasks, use **Edit 
 
 ## Project settings
 
-Draft recovery covers new notes, schedules, thread assignments, project name, goal and icon during creation, and Settings text when the saved revision still matches. Reattach files and folders after reloading. Access changes and model selections in Settings are not recovered.
+Draft recovery covers new notes, schedules, thread assignments, workspace documents, worker reports, project messages, workflows, project name, goal and icon during creation, and Settings text when the saved revision still matches. Reattach files and folders after reloading. Access changes and model selections in Settings are not recovered.
 
 When closing Settings or a new project form with unsaved changes, choose **Keep editing** to return or **Discard changes** to leave.
 

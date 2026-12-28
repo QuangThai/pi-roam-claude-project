@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { INPUT_ENTRY } from "@earendil-works/pi-roam/v1/harness";
-import { confirmed, directRequest, humanTurn, parseStep } from "../src/core/actions.ts";
+import {
+	confirmed,
+	directRequest,
+	humanTurn,
+	parseStep,
+} from "../src/core/actions.ts";
 
 it("accepts only a single supported action and target", () => {
 	assert.equal(

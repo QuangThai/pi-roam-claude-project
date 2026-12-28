@@ -22,11 +22,19 @@ export function libraryMethods({
 	active,
 	prefs,
 	vault,
+	catalog,
 	person,
 	coordinator,
 }: ProjectContext) {
 	return {
-		library: () => vault.value,
+		library: () => catalog,
+		fileContent: async ({ id }, ctx) => {
+			const file = (await until(vault.value, () => true, ctx)).files.find(
+				(f) => f.id === id,
+			);
+			if (!file) throw invalid("args", "This file was removed.");
+			return file.content;
+		},
 		timers: () => calendar.value,
 		scheduleZone: async () => Intl.DateTimeFormat().resolvedOptions().timeZone,
 		editLibrary: async ({ op, id, text, source, file, on, expected }, ctx) => {
@@ -270,7 +278,11 @@ export function libraryMethods({
 									status: "Running",
 									plan: {
 										...t.plan,
-										next: upcoming(t.plan.next, t.plan.interval, now),
+										// An early run must not use up the planned one.
+										next:
+											op === "Run" && t.plan.next > now
+												? t.plan.next
+												: upcoming(t.plan.next, t.plan.interval, now),
 									},
 								},
 					);

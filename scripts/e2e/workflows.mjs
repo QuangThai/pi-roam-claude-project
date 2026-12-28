@@ -73,9 +73,24 @@ await run(async (p) => {
 			"0",
 		);
 		await p.getByLabel("Workflow name").fill("Release check");
+		await click("Back to messages");
+		await click("Workflows");
+		assert.equal(
+			await p.getByLabel("Workflow name").inputValue(),
+			"Release check",
+		);
 		await click("Review workflow");
 		await wf().getByText("Approve workflow").waitFor();
 		console.log("PASS chat proposal, explicit destinations and dependency");
+		// The unfinished workflow from before the proposal is still there.
+		await click("Continue draft");
+		assert.equal(
+			await p.getByLabel("Assignment 1").inputValue(),
+			"Do not dispatch",
+		);
+		await wf().getByRole("button", { name: "Cancel", exact: true }).click();
+		await p.getByRole("button", { name: "New workflow" }).waitFor();
+		console.log("PASS a proposal keeps an unfinished workflow");
 		await click("Approve workflow");
 		await wf()
 			.getByText(/Release check · Running/)

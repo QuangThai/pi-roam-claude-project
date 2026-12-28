@@ -2,6 +2,7 @@ import {
 	forbidden,
 	idOf,
 	invalid,
+	isChordError,
 	ThingsList,
 	until,
 	Workspace,
@@ -17,12 +18,16 @@ import {
 import { actionGuide } from "../core/actions.ts";
 import { type Control, standard } from "../../contract.ts";
 import { locationTag } from "../core/library.ts";
-import { schedule } from "../core/queue.ts";
+import { recentBatches, schedule } from "../core/queue.ts";
 import type { ProjectContext, ProjectMethods } from "./context.ts";
+
+const gone = (error: unknown) =>
+	isChordError(error, "forbidden") || isChordError(error, "gone");
 
 export function coordinatorMethods({
 	thing,
 	workspace,
+	creating,
 	refs,
 	runner,
 	active,
@@ -150,47 +155,66 @@ export function coordinatorMethods({
 						"args",
 						"Work changed or confirmation expired. Request stop again.",
 					);
-				for (const run of pending) {
-					if (run.state !== "Active" || run.baseline < 0) continue;
-					const row = (await until(refs.value, () => true, ctx)).find(
-						(l) => l.id === run.id,
-					);
-					if (!row) throw forbidden("Worker unavailable.");
-					const place = await ctx.get(Workspace, {
-						workspace: row.session,
-					});
-					const info = await until(place.info, () => true, ctx);
-					if (
-						!info.present ||
-						!info.private ||
-						info.parent !== workspace ||
-						info.kind !== SessionWorkspace.name
-					)
-						throw forbidden("Worker access changed.");
-					const agent = withTicks(
-						await ctx.get(AgentConversation, {
-							session: row.session,
-							conversation: ROOT_MAIN,
-						}),
-						"stop",
-					);
-					if (!agent) throw forbidden("Native stop permission required.");
-					await agent.abort(ctx);
-				}
-				await history.update(
-					(rows) =>
-						schedule(
-							rows.map((r) =>
-								r.owner === owner &&
-								stop.requests.includes(r.request) &&
-								["Active", "Queued"].includes(r.state)
-									? { ...r, state: "Cancelled" as const }
-									: r,
+				const locks = pending.map((r) => JSON.stringify([thing, r.id]));
+				// A worker that receives its assignment now would keep working after the stop.
+				if (locks.some((key) => creating.has(key)))
+					throw invalid("args", "A worker is starting. Try again in a moment.");
+				for (const key of locks) creating.add(key);
+				try {
+					for (const run of pending) {
+						if (run.state !== "Active" || run.baseline < 0) continue;
+						const row = (await until(refs.value, () => true, ctx)).find(
+							(l) => l.id === run.id,
+						);
+						if (!row) continue;
+						// Pi denies access to an archived or removed session. Nothing runs there. Other denials stay errors.
+						const reach = async <T>(work: Promise<T>) => {
+							try {
+								return await work;
+							} catch (error) {
+								if (gone(error)) return;
+								throw error;
+							}
+						};
+						const place = await reach(
+							ctx.get(Workspace, { workspace: row.session }),
+						);
+						const info =
+							place && (await reach(until(place.info, () => true, ctx)));
+						if (!info?.present) continue;
+						if (
+							!info.private ||
+							info.parent !== workspace ||
+							info.kind !== SessionWorkspace.name
+						)
+							throw forbidden("Worker access changed.");
+						const agent = withTicks(
+							await ctx.get(AgentConversation, {
+								session: row.session,
+								conversation: ROOT_MAIN,
+							}),
+							"stop",
+						);
+						if (!agent) throw forbidden("Native stop permission required.");
+						await agent.abort(ctx);
+					}
+					await history.update(
+						(rows) =>
+							schedule(
+								rows.map((r) =>
+									r.owner === owner &&
+									stop.requests.includes(r.request) &&
+									["Active", "Queued"].includes(r.state)
+										? { ...r, state: "Cancelled" as const }
+										: r,
+								),
+								settings.repository && !settings.isolate ? 1 : settings.limit,
 							),
-							settings.repository && !settings.isolate ? 1 : settings.limit,
-						),
-					ctx,
-				);
+						ctx,
+					);
+				} finally {
+					for (const key of locks) creating.delete(key);
+				}
 			}
 			return automation.update((rows) => {
 				const existing = rows.find((r) => r.owner === owner);
@@ -254,9 +278,7 @@ export function coordinatorMethods({
 						next.location === location &&
 						next.model &&
 						(route ? next.prefs.route : next.prefs.start);
-					next.batches = next.batches.filter(
-						(r, i) => r.state !== "Delivered" || i >= next.batches.length - 10,
-					);
+					next.batches = recentBatches(next.batches);
 					if (next.batches.length >= 40)
 						throw invalid("args", "Dismiss older plans first.");
 					next.batches.push({

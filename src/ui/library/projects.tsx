@@ -42,7 +42,6 @@ import {
 	useThing,
 	useThings,
 	useHost,
-	useHeldEach,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { LocationPicker } from "@earendil-works/pi-roam/v1/web/sessions";
@@ -54,6 +53,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useProjectBoards } from "./boards.tsx";
 import { resourceUrl, uploadIssue } from "../../core/library.ts";
 import { messages } from "../../../plugin.ts";
 import { activityDate, projectActivity } from "../../core/project-cards.ts";
@@ -93,7 +93,6 @@ function createdTime(thing: string, recorded: string | null) {
 		return 0;
 	return Number.parseInt(thing.slice(0, 13).replace("-", ""), 16);
 }
-const cardFields = ["config", "archived", "links", "threads"] as const;
 // The responsive shell unmounts the rail. Keep its modal in the page lifecycle.
 export function LibraryHost() {
 	const me = useMe();
@@ -463,12 +462,16 @@ function LibraryPage({
 		};
 	}, [saved, all, visible, onlyPinned, version]);
 	const { mode: sort, projects: projectRows } = preferences;
-	const workspace = held?.data.info.workspace ?? PI_WORKSPACE;
+	const workspace = held?.data.info.workspace;
+	// Wait for the workspace id. A provisional one would open every board twice.
 	const params = useMemo(
-		() => projectRows.map((r) => ({ workspace, thing: r.thing })),
+		() =>
+			workspace === undefined
+				? []
+				: projectRows.map((r) => ({ workspace, thing: r.thing })),
 		[projectRows, workspace],
 	);
-	const boards = useHeldEach(Board.contract, params, cardFields);
+	const { boards, followers } = useProjectBoards(params);
 	const presence = useMemo(() => {
 		const result = new Map<string, { time: number; attention: string }>();
 		for (const child of children ?? [])
@@ -544,7 +547,16 @@ function LibraryPage({
 	const rows = needle
 		? ordered.filter((r) => r.name.toLowerCase().includes(needle))
 		: ordered;
-	const loading = boards.some((b) => b.kind === "loading");
+	const loading =
+		boards.length < projectRows.length ||
+		boards.some((b) => b.kind === "loading");
+	const [slow, setSlow] = useState(false);
+	useEffect(() => {
+		setSlow(false);
+		if (!loading) return;
+		const timer = window.setTimeout(() => setSlow(true), 10000);
+		return () => window.clearTimeout(timer);
+	}, [loading]);
 	const unavailable = boards.some(
 		(b) => b.kind !== "loading" && b.kind !== "ready",
 	);
@@ -788,12 +800,24 @@ function LibraryPage({
 			</div>
 			{feedback && <output>{feedback}</output>}
 			<div className="qp-project-scroll" key={needle ? "filtered" : "all"}>
-				{loading ? (
+				{loading && !slow ? (
 					<output className="qp-loading">Loading project details…</output>
-				) : unavailable ? (
-					<small role="alert">
-						Some project details are unavailable. Reopen Projects to retry.
-					</small>
+				) : loading || unavailable ? (
+					<div className="qp-list-status" role="alert">
+						<small>
+							{loading
+								? "Project details are taking longer than usual. You can still open a project."
+								: "Some project details are unavailable."}
+						</small>
+						<Button
+							hierarchy="secondary"
+							density="compact"
+							type="button"
+							onClick={() => location.reload()}
+						>
+							Reload page
+						</Button>
+					</div>
 				) : null}
 				{listed.kind !== "ready" ? (
 					<p>
@@ -877,14 +901,10 @@ function LibraryPage({
 													hierarchy="tertiary"
 													density="compact"
 													type="button"
-													aria-label={r.name}
 													onClick={() => open(r.thing)}
 													aria-description={[
-														r.archived ? "Archived" : "",
 														r.isPinned ? "Pinned" : "",
 														r.unread ? "Unread" : "",
-														r.state,
-														r.dateText,
 													]
 														.filter(Boolean)
 														.join(", ")}
@@ -897,7 +917,7 @@ function LibraryPage({
 														<ProjectIcon index={r.icon} />
 													)}
 													<span className="qp-card-title" title={r.name}>
-														{r.name}
+														<span>{r.name}</span>
 														<small
 															title={
 																r.timestamp
@@ -1042,12 +1062,13 @@ function LibraryPage({
 	) : null;
 	return (
 		<>
+			{followers}
 			{page && (
 				<div className="qp-page">
-					<main className="qt-project qp-library">
+					<section className="qt-project qp-library" aria-label="Projects">
 						{list}
 						<ErrorLine text={action.error} />
-					</main>
+					</section>
 				</div>
 			)}
 			<Modal.Root

@@ -32,9 +32,9 @@ import {
 import { Runner } from "./background.ts";
 import { Board, type Mail, type Pull } from "../../contract.ts";
 import { github } from "./github.ts";
-import { locationTag } from "../core/library.ts";
+import { catalogOf, locationTag } from "../core/library.ts";
 import { originRepo } from "../core/pulls.ts";
-import { finish } from "../core/queue.ts";
+import { finish, sendReady } from "../core/queue.ts";
 import { repositoryGit } from "./worktrees.ts";
 import {
 	letters,
@@ -93,8 +93,9 @@ export function projectContext(
 	const list = items.at(self, thing);
 	const routes = workPlans.at(self, thing);
 	const automation = flows.at(self, thing);
-	const vault = storage.at(self, thing),
-		calendar = clocks.at(self, thing);
+	const vault = storage.at(self, thing);
+	const catalog = self.derive([vault.value], ([stored]) => catalogOf(stored));
+	const calendar = clocks.at(self, thing);
 	const tasks = checklist.at(self, thing);
 	const person = (ctx: Ctx<PiRoamPrincipal>) => {
 		const principal = ctx.principal;
@@ -509,17 +510,19 @@ export function projectContext(
 		}
 	}
 	const token = (r: Mail) => `[Project message ${thing}/${r.request}]`;
-	const pump = async (ctx: Ctx<PiRoamPrincipal>) => {
+	const pump = async (ctx: Ctx<PiRoamPrincipal>, own?: string) => {
 		const owner = person(ctx);
 		const runs = await until(history.value, () => true, ctx);
-		for (const run of runs)
-			if (
-				run.owner === owner &&
-				run.approved &&
-				run.state === "Active" &&
-				run.baseline === -1
-			)
-				await dispatch(run.request, ctx);
+		await sendReady(
+			runs,
+			owner,
+			(request) => {
+				ctx.abortSignal?.throwIfAborted();
+				return dispatch(request, ctx);
+			},
+			own,
+		);
+		ctx.abortSignal?.throwIfAborted();
 		return null;
 	};
 
@@ -545,6 +548,7 @@ export function projectContext(
 		routes,
 		automation,
 		vault,
+		catalog,
 		tasks,
 		person,
 		inspect,

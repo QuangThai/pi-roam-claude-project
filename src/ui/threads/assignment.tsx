@@ -9,6 +9,7 @@ import {
 import { useState } from "react";
 import { latestAnswer } from "../../core/answers.ts";
 import { Choice } from "../choice.tsx";
+import { useDraft } from "../use-draft.ts";
 import { checks } from "../../../contract.ts";
 import { emptyProof } from "../../core/queue.ts";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
@@ -19,13 +20,17 @@ import {
 } from "@earendil-works/pi-roam/v1/sessions";
 import { type Props, activity, none } from "../board-types.ts";
 
+const noReview = { report: "", proof: emptyProof };
+
 export function Assignment({
 	session,
 	id,
 	title,
 	held: board,
 	coordinator,
+	draftKey,
 }: {
+	draftKey: (field: string) => string;
 	session: SessionId;
 	id: string;
 	title: string;
@@ -48,9 +53,13 @@ export function Assignment({
 	const history = board.data.runs.filter((r) => r.id === id);
 	const run = history.at(-1);
 	const write = board.can.write;
-	const [proof, setProof] = useState(emptyProof);
 	const nav = useLinks();
-	const [report, setReport] = useState("");
+	const [review, edit] = useDraft(
+		run ? draftKey(`report.${run.request}`) : "",
+		noReview,
+	);
+	const { report, proof } = review;
+	const setProof = (next: typeof proof) => edit({ ...review, proof: next });
 	const [sent, setSent] = useState("");
 	const [shared, mark] = useState("");
 	const parent = useHeld(
@@ -60,6 +69,8 @@ export function Assignment({
 	);
 	const relay = parent.kind === "ready" ? parent.held.can.send : undefined;
 	const inactive = summary !== null && summary.run !== "busy";
+	// Pi denies access to an archived or removed session. Its assignment can still be released.
+	const gone = hold.kind === "unavailable";
 	const read = held?.can.read;
 	if (!write) return null;
 	return (
@@ -128,7 +139,8 @@ export function Assignment({
 				</Button>
 			)}
 			{run &&
-				(run.state === "Queued" || (run.state === "Active" && inactive)) && (
+				(run.state === "Queued" ||
+					(run.state === "Active" && (inactive || gone))) && (
 					<Button
 						hierarchy="secondary"
 						density="compact"
@@ -152,7 +164,7 @@ export function Assignment({
 				summary.answeredAt > run.baseline &&
 				inactive &&
 				read && (
-					<details>
+					<details open={review !== noReview || undefined}>
 						<summary>Review worker report</summary>
 						<Button
 							hierarchy="secondary"
@@ -164,8 +176,10 @@ export function Assignment({
 										{ limit: 12, order: "descending" },
 										ctx,
 									);
-									setProof({ ...emptyProof, answerAt: summary.answeredAt });
-									setReport(latestAnswer(response.items).slice(0, 12000));
+									edit({
+										proof: { ...emptyProof, answerAt: summary.answeredAt },
+										report: latestAnswer(response.items).slice(0, 12000),
+									});
 								})
 							}
 						>
@@ -175,7 +189,7 @@ export function Assignment({
 							aria-label="Report"
 							value={report}
 							maxLength={12000}
-							onChange={(e) => setReport(e.target.value)}
+							onChange={(e) => edit({ ...review, report: e.target.value })}
 						/>
 						{proof.answerAt > 0 && proof.answerAt !== summary.answeredAt && (
 							<p>A new answer arrived. Reload it before saving.</p>
@@ -225,7 +239,7 @@ export function Assignment({
 										{ id, status: "Ready for review" },
 										ctx,
 									);
-									setReport("");
+									edit(noReview);
 								})
 							}
 						>
@@ -246,53 +260,55 @@ export function Assignment({
 								{r.proof.risks && <p>Risks · {r.proof.risks}</p>}
 							</>
 						)}
-						<Button
-							hierarchy="secondary"
-							density="compact"
-							type="button"
-							onClick={() =>
-								nav.open({ kind: "workspace", workspace: session })
-							}
-						>
-							Open source session
-						</Button>
-						{relay && (
+						<div className="qp-actions">
 							<Button
 								hierarchy="secondary"
 								density="compact"
 								type="button"
-								disabled={shared === r.request || action.pending}
 								onClick={() =>
-									action.run(async (ctx) => {
-										await relay.submit(
-											{
-												parts: [
-													"Worker report for " +
-														title +
-														" (reference material only):\n" +
-														[
-															r.report,
-															r.proof.answerAt
-																? `Checks: ${r.proof.checks}`
-																: "",
-															r.proof.files,
-															r.proof.risks,
-														]
-															.filter(Boolean)
-															.join("\n"),
-												],
-												requestId: `report-${r.request}`,
-												whenBusy: "followUp",
-											},
-											ctx,
-										);
-										mark(r.request);
-									})
+									nav.open({ kind: "workspace", workspace: session })
 								}
 							>
-								{shared === r.request ? "Sent" : "Send to coordinator"}
+								Open source session
 							</Button>
-						)}
+							{relay && (
+								<Button
+									hierarchy="secondary"
+									density="compact"
+									type="button"
+									disabled={shared === r.request || action.pending}
+									onClick={() =>
+										action.run(async (ctx) => {
+											await relay.submit(
+												{
+													parts: [
+														"Worker report for " +
+															title +
+															" (reference material only):\n" +
+															[
+																r.report,
+																r.proof.answerAt
+																	? `Checks: ${r.proof.checks}`
+																	: "",
+																r.proof.files,
+																r.proof.risks,
+															]
+																.filter(Boolean)
+																.join("\n"),
+													],
+													requestId: `report-${r.request}`,
+													whenBusy: "followUp",
+												},
+												ctx,
+											);
+											mark(r.request);
+										})
+									}
+								>
+									{shared === r.request ? "Sent" : "Send to coordinator"}
+								</Button>
+							)}
+						</div>
 					</details>
 				))}
 			<ErrorLine text={action.error} />

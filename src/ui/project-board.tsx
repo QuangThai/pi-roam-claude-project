@@ -41,6 +41,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Autonomy, Batches, useControl } from "./autonomy.tsx";
 import { Choice } from "./choice.tsx";
 import { standard, statuses } from "../../contract.ts";
+import { startThreads } from "../core/start.ts";
+import { RenameThread } from "./threads/rename.tsx";
 import { Memory } from "./memory.tsx";
 import { Schedules } from "./schedules.tsx";
 import { PullPanel } from "./pull-panel.tsx";
@@ -130,9 +132,9 @@ function ScopedBoard(props: Props) {
 	const [selected, pick] = useState(initial);
 	const workerPane = useRef<HTMLElement>(null);
 	const lastWorker = useRef("");
-	const [rename, setRename] = useState<string | null>(null);
+	const [renaming, setRenaming] = useState(false);
 	useEffect(() => {
-		if (selected) setRename(null);
+		if (selected) setRenaming(false);
 	}, [selected]);
 	const [copied, copyStatus] = useState("");
 	function threadUrl() {
@@ -161,8 +163,11 @@ function ScopedBoard(props: Props) {
 			setPlace(null);
 			return;
 		}
+		// An open worker hides the toolbar. The name then starts where the thread pane does.
+		const columns = area.closest<HTMLElement>(".qp-columns") ?? area;
 		const sync = () => {
-			const r = area.getBoundingClientRect();
+			const own = area.getBoundingClientRect();
+			const r = own.width ? own : columns.getBoundingClientRect();
 			const vacant = Array.from(slot.children).every((child) =>
 				child.classList.contains("qp-path"),
 			);
@@ -172,6 +177,7 @@ function ScopedBoard(props: Props) {
 		};
 		const size = new ResizeObserver(sync);
 		size.observe(area);
+		size.observe(columns);
 		const native = new MutationObserver(sync);
 		native.observe(slot, { childList: true });
 		sync();
@@ -185,6 +191,7 @@ function ScopedBoard(props: Props) {
 		catalog.kind === "ready"
 			? catalog.rows.find((r) => r.thing === thing)?.name
 			: "";
+	const heading = (!place && !narrow && projectName) || "Coordinator";
 	const me = useMe();
 	const scope =
 		me?.kind === "person" ? JSON.stringify([workspace, thing, me.person]) : "";
@@ -378,6 +385,7 @@ function ScopedBoard(props: Props) {
 	const [reviewPlan, setReviewPlan] = useState(false);
 
 	const batchIds = useRef(new Map<string, string>());
+	const batchRequests = useRef(new Map<string, string>());
 	function taskId(title: string, batch: boolean) {
 		const key = title.trim();
 		const pending = batch
@@ -420,7 +428,6 @@ function ScopedBoard(props: Props) {
 		}
 		projectActions.onOpenChange(false);
 	}
-	const [nativeTools, showNative] = useState(false);
 	const [pins, pin] = useState<string[]>(() => {
 		try {
 			const data = JSON.parse(localStorage.getItem(`${storeKey}.pins`) ?? "[]");
@@ -456,6 +463,16 @@ function ScopedBoard(props: Props) {
 	const [awaiting, setAwaiting] = useState(false);
 	const active = session("coordinator"),
 		worker = session(selected);
+	// Pi's own session page has the terminal, changes and session items that the board leaves out.
+	const openSession = (id: SessionId) =>
+		window.open(
+			navigate.href(
+				{ kind: "workspace", workspace: id },
+				{ kind: "app", app: CodingApp },
+			),
+			"_blank",
+			"noopener,noreferrer",
+		);
 	const overview = useRef<HTMLElement>(null);
 	const [folded, foldDetails] = useState(false);
 	const detailsVisible = options && !folded;
@@ -778,11 +795,7 @@ function ScopedBoard(props: Props) {
 				data-worker={!!current && visible}
 				data-wide={wide && visible && !current}
 			>
-				<div
-					inert={settingsOpen || (!!current && visible)}
-					className="qp-main"
-					data-native={nativeTools}
-				>
+				<div inert={settingsOpen || (!!current && visible)} className="qp-main">
 					{place &&
 						projectName &&
 						createPortal(
@@ -805,16 +818,12 @@ function ScopedBoard(props: Props) {
 							<Menu.Root popup={projectActions}>
 								<Menu.Trigger
 									className="qp-title-action"
-									aria-label="Project actions"
+									aria-label={`${heading}: project actions`}
 								>
 									<ProjectIcon index={config.icon} />
 									{awaiting && <output>Waiting for reply</output>}
 									<strong>
-										<span className="qp-session-name">
-											{!place && !narrow
-												? projectName || "Coordinator"
-												: "Coordinator"}
-										</span>
+										<span className="qp-session-name">{heading}</span>
 										<span className="qp-chat-name">Chat</span>
 									</strong>
 									<ChevronLeftIcon />
@@ -837,6 +846,11 @@ function ScopedBoard(props: Props) {
 											>
 												Open in new window
 											</Menu.Item>
+											{active && (
+												<Menu.Item onClick={() => openSession(active)}>
+													Open full session
+												</Menu.Item>
+											)}
 											{active && (
 												<Menu.Item onClick={() => setMailView("messages")}>
 													Project messages
@@ -904,17 +918,6 @@ function ScopedBoard(props: Props) {
 								</Menu.Portal>
 							</Menu.Root>
 						</div>
-						<ToolButton
-							hierarchy="tertiary"
-							density="compact"
-							type="button"
-							title="Session tools"
-							aria-label="Session tools"
-							aria-pressed={nativeTools}
-							onClick={() => showNative(!nativeTools)}
-						>
-							<MoreHorizIcon />
-						</ToolButton>
 						{write && (
 							<Button
 								hierarchy="tertiary"
@@ -1001,6 +1004,7 @@ function ScopedBoard(props: Props) {
 						<ProjectMail
 							key={thing}
 							{...props}
+							draftKey={draftKey}
 							session={active}
 							view={mailView}
 							change={setMailView}
@@ -1044,28 +1048,30 @@ function ScopedBoard(props: Props) {
 								session.
 							</p>
 							<Repository workspace={workspace} held={held} />
-							<Button
-								hierarchy="secondary"
-								density="compact"
-								type="button"
-								onClick={() => {
-									display("Settings");
-									sectionTo("Environment");
-								}}
-							>
-								Manage in project settings
-							</Button>
-							{write && (
+							<div className="qp-actions">
 								<Button
 									hierarchy="secondary"
 									density="compact"
 									type="button"
-									disabled={!make || action.pending}
-									onClick={() => create("coordinator")}
+									onClick={() => {
+										display("Settings");
+										sectionTo("Environment");
+									}}
 								>
-									Start coordinator
+									Manage in project settings
 								</Button>
-							)}
+								{write && (
+									<Button
+										hierarchy="primary"
+										density="compact"
+										type="button"
+										disabled={!make || action.pending}
+										onClick={() => create("coordinator")}
+									>
+										Start coordinator
+									</Button>
+								)}
+							</div>
 						</div>
 					)}
 				</div>
@@ -1073,7 +1079,12 @@ function ScopedBoard(props: Props) {
 					<aside
 						inert={settingsOpen}
 						onKeyDown={(e) => {
-							if (e.key === "Escape" && detailsVisible && !popup)
+							if (
+								e.key === "Escape" &&
+								!e.defaultPrevented &&
+								detailsVisible &&
+								!popup
+							)
 								showOptions(false);
 							if (
 								e.ctrlKey &&
@@ -1237,6 +1248,11 @@ function ScopedBoard(props: Props) {
 												>
 													Open in new window
 												</Menu.Item>
+												{worker && (
+													<Menu.Item onClick={() => openSession(worker)}>
+														Open full session
+													</Menu.Item>
+												)}
 												<Menu.Item
 													closeOnClick={false}
 													onClick={async () => {
@@ -1255,7 +1271,7 @@ function ScopedBoard(props: Props) {
 															: "Copy link"}
 												</Menu.Item>
 												{write && config.threadControl && (
-													<Menu.Item onClick={() => setRename(current.title)}>
+													<Menu.Item onClick={() => setRenaming(true)}>
 														Rename
 													</Menu.Item>
 												)}
@@ -1288,66 +1304,14 @@ function ScopedBoard(props: Props) {
 										</Menu.Positioner>
 									</Menu.Portal>
 								</Menu.Root>
-								{write && rename !== null && (
-									<Modal.Root
-										open
-										onOpenChange={(open) => {
-											if (!open) setRename(null);
-										}}
-									>
-										<Modal.Portal>
-											<Modal.Backdrop />
-											<Modal.Viewport>
-												<Modal.Popup
-													className="qp-rename-dialog"
-													finalFocus={menuTrigger}
-												>
-													<Modal.Title>Rename thread</Modal.Title>
-													<form
-														onSubmit={(e) => {
-															e.preventDefault();
-															action.run(async (ctx) => {
-																await write.manage(
-																	{
-																		action: "Rename",
-																		title: rename.trim(),
-																		expected: current.title,
-																		id: selected,
-																	},
-																	ctx,
-																);
-																setRename(null);
-															});
-														}}
-													>
-														<Input
-															required
-															aria-label="Rename thread"
-															value={rename}
-															maxLength={240}
-															onChange={(e) => setRename(e.target.value)}
-														/>
-														<Button
-															hierarchy="primary"
-															density="compact"
-															type="submit"
-															disabled={!rename.trim() || action.pending}
-														>
-															Save name
-														</Button>
-														<Button
-															hierarchy="secondary"
-															density="compact"
-															type="button"
-															onClick={() => setRename(null)}
-														>
-															Cancel
-														</Button>
-													</form>
-												</Modal.Popup>
-											</Modal.Viewport>
-										</Modal.Portal>
-									</Modal.Root>
+								{write && renaming && (
+									<RenameThread
+										held={held}
+										id={selected}
+										title={current.title}
+										close={() => setRenaming(false)}
+										returnTo={menuTrigger}
+									/>
 								)}
 								{write && (
 									<Choice
@@ -1387,6 +1351,7 @@ function ScopedBoard(props: Props) {
 								<>
 									<Assignment
 										key={`assignment-${worker}-${latest.get(selected)?.request}`}
+										draftKey={draftKey}
 										coordinator={active}
 										held={held}
 										id={selected}
@@ -1731,19 +1696,21 @@ function ScopedBoard(props: Props) {
 											routeTo({ ...route, message: e.target.value })
 										}
 									/>
-									<Button
-										hierarchy="primary"
-										density="compact"
-										type="submit"
-										disabled={
-											!route.id ||
-											!route.message.trim() ||
-											action.pending ||
-											!write
-										}
-									>
-										Send to worker
-									</Button>
+									<div className="qp-form-actions">
+										<Button
+											hierarchy="primary"
+											density="compact"
+											type="submit"
+											disabled={
+												!route.id ||
+												!route.message.trim() ||
+												action.pending ||
+												!write
+											}
+										>
+											Send to worker
+										</Button>
+									</div>
 								</form>
 							) : tab === "New thread" ? (
 								<form
@@ -1760,24 +1727,22 @@ function ScopedBoard(props: Props) {
 											const model = config.worker ?? defaultModel;
 											if (batch && (!model || !make))
 												throw Error("Choose a worker model before starting.");
-											for (const title of assignments) {
-												const id = taskId(title, batch);
-												await write.add({ title, id }, ctx);
-												if (batch && make && model && !session(id)) {
-													await write.provision(
-														{ id, model, revision: config.revision },
-														ctx,
-													);
-													await write.enqueue(
-														{
-															id,
-															request: crypto.randomUUID(),
-															approved: true,
-														},
-														ctx,
-													);
-												}
-											}
+											await startThreads(assignments, {
+												idOf: (title) => taskId(title, batch),
+												requests: batchRequests.current,
+												add: (id, title) => write.add({ title, id }, ctx),
+												provision:
+													batch && model
+														? (id) =>
+																write.provision(
+																	{ id, model, revision: config.revision },
+																	ctx,
+																)
+														: undefined,
+												enqueue: (id, request) =>
+													write.enqueue({ id, request, approved: true }, ctx),
+											});
+											batchRequests.current.clear();
 											setReviewPlan(false);
 											batchIds.current.clear();
 											edit("");
@@ -1825,6 +1790,7 @@ function ScopedBoard(props: Props) {
 										}
 										workspace={workspace}
 										held={held}
+										draftKey={draftKey("document")}
 										repositories={
 											<div className="qp-repositories">
 												<h3>Repositories</h3>
@@ -2180,7 +2146,7 @@ function ScopedBoard(props: Props) {
 																		<CheckIcon />
 																	) : null}
 																</i>
-																<span>{t.title}</span>
+																<span title={t.title}>{t.title}</span>
 																{t.pull && (
 																	<small
 																		className="qp-pr-number"
@@ -2251,7 +2217,7 @@ function ScopedBoard(props: Props) {
 									className="qp-settings"
 									aria-label="Project settings"
 								>
-									<header>
+									<div className="qp-settings-head">
 										{discard.prompt}
 										<strong>
 											Project settings
@@ -2269,7 +2235,7 @@ function ScopedBoard(props: Props) {
 										>
 											<CloseIcon />
 										</ToolButton>
-									</header>
+									</div>
 									<div className="qp-settings-body">
 										<nav>
 											{[
@@ -2532,12 +2498,14 @@ function ScopedBoard(props: Props) {
 																	type="button"
 																	onClick={() => {
 																		confirm(false);
-																		action.run((ctx) =>
-																			write.setArchived(
+																		action.run(async (ctx) => {
+																			await write.setArchived(
 																				{ archived: true },
 																				ctx,
-																			),
-																		);
+																			);
+																			// A restored project opens on its board.
+																			closeSettings();
+																		});
 																	}}
 																>
 																	Confirm archive
@@ -2600,6 +2568,11 @@ function ScopedBoard(props: Props) {
 												className="qp-advanced"
 												hidden={section !== "Advanced"}
 											>
+												<h3>Advanced</h3>
+												<small>
+													Set what the coordinator can start without asking, and
+													manage background actions and access.
+												</small>
 												<details className="qp-automation">
 													<summary>
 														Coordinator automation (

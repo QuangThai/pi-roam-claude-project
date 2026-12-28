@@ -29,7 +29,7 @@
 	background: var(--qp-paper);
 }
 .qp-library button,
-.qp-settings header button,
+.qp-settings-head button,
 .qp-settings nav button {
 	background: transparent;
 	border: 0;
@@ -41,7 +41,7 @@
 .qp-grid > div,
 .qp-name,
 .qp-library footer,
-.qp-settings header,
+.qp-settings-head,
 .qp-settings nav button,
 .qp-profile {
 	display: flex;
@@ -391,7 +391,7 @@
 	overflow: hidden;
 }
 
-.qp-settings header {
+.qp-settings-head {
 	height: 50px;
 	padding: 0 16px;
 	background: var(--qp-paper);
@@ -612,17 +612,6 @@
 .qp-workspace .qp-docs .qp-group button svg {
 	flex: none;
 }
-.qp-main[data-native="true"] .qp-frame [data-coding-session-header],
-.qp-columns aside[data-options="true"] .qp-frame [data-coding-session-header],
-.qp-main[data-native="true"]
-	.qp-frame
-	[data-pane-tabs][data-pane-solo="transcript"],
-.qp-columns
-	aside[data-options="true"]
-	.qp-frame
-	[data-pane-tabs][data-pane-solo="transcript"] {
-	display: flex;
-}
 .qp-workspace .qp-columns aside[data-options="false"] .qp-worker-head {
 	flex-wrap: nowrap;
 }
@@ -713,7 +702,7 @@
 	grid-template-columns: auto 1fr auto;
 	gap: 2px 9px;
 }
-.qp-settings header strong {
+.qp-settings-head strong {
 	margin-right: auto;
 }
 .qp-workspace .qp-toolbar strong {

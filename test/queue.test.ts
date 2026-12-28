@@ -8,7 +8,8 @@ import {
 	routing,
 	sessionName,
 } from "../src/core/answers.ts";
-import { enqueue, finish, schedule } from "../src/core/queue.ts";
+import { enqueue, finish, schedule, sendReady } from "../src/core/queue.ts";
+import { startThreads } from "../src/core/start.ts";
 
 it("admits two, queues in order, deduplicates and rejects stale cancellation", () => {
 	let r = enqueue([], "a", "one", 2);
@@ -120,4 +121,48 @@ it("restricts cross-project paths to checkout files", () => {
 		"d/.npmrc",
 	])
 		assert.equal(repositoryPath(path), false, path);
+});
+
+it("sends the other assignments when one worker cannot be reached", async () => {
+	const approval = { input: "", owner: "me", approved: true };
+	let runs = enqueue([], "a", "one", 3, approval);
+	runs = enqueue(runs, "b", "two", 3, approval);
+	runs = enqueue(runs, "c", "other", 3, { ...approval, owner: "you" });
+	const sent: string[] = [];
+	const send = async (request: string) => {
+		if (request === "one") throw Error("Moved folder");
+		sent.push(request);
+	};
+	await sendReady(runs, "me", send);
+	assert.deepEqual(sent, ["two"]);
+	// The person who starts an assignment still sees why it failed.
+	await assert.rejects(sendReady(runs, "me", send, "one"), /Moved folder/);
+	assert.deepEqual(sent, ["two", "two"]);
+});
+
+it("queues a thread on retry after its session was created", async () => {
+	const requests = new Map<string, string>(),
+		queued: [string, string][] = [];
+	let fail = true;
+	const steps = {
+		idOf: (title: string) => title.toLowerCase(),
+		requests,
+		add: async () => {},
+		provision: async () => {},
+		enqueue: async (id: string, request: string) => {
+			queued.push([id, request]);
+			if (fail) throw Error("Offline");
+		},
+	};
+	await assert.rejects(startThreads(["A", "B"], steps), /Offline/);
+	fail = false;
+	await startThreads(["A", "B"], steps);
+	assert.deepEqual(
+		queued.map(([id]) => id),
+		["a", "a", "b"],
+	);
+	assert.equal(queued[0]?.[1], queued[1]?.[1]);
+	queued.length = 0;
+	await startThreads(["C"], { ...steps, provision: undefined });
+	assert.equal(queued.length, 0);
 });

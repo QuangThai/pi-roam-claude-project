@@ -97,12 +97,6 @@ async function menus() {
 	await run(async (p, shot) => {
 		const errors = [];
 		p.on("pageerror", (e) => errors.push(e.message));
-		const click = (label) =>
-			p
-				.getByLabel(label, { exact: true })
-				.filter({ visible: true })
-				.first()
-				.click();
 		const press = (key) => p.keyboard.press(key);
 		await p.goto(url, { waitUntil: "commit" });
 		p.setDefaultTimeout(5500);
@@ -221,7 +215,7 @@ async function menus() {
 							.locator('aside [aria-label="Close overview"]:visible')
 							.first()
 							.click();
-					await click("Project actions");
+					await p.getByRole("button", { name: /: project actions$/ }).click();
 					await p
 						.getByRole("menuitem", { name: "Open in new window" })
 						.waitFor();

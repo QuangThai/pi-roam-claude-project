@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import {
 	capture,
+	catalogOf,
 	resourceUrl,
 	memoryText,
 	upcoming,
@@ -31,6 +32,27 @@ it("captures explicit single-line notes and respects disabled memory", () => {
 			files: [],
 		}),
 		"",
+	);
+});
+it("lists files without their contents and keeps the original size", () => {
+	const file = { pinned: false, at: 1, mime: "" };
+	const listed = catalogOf({
+		enabled: true,
+		auto: true,
+		entries: [],
+		files: [
+			{ ...file, id: "t", path: "a.md", kind: "Text", content: "Chào" },
+			{ ...file, id: "b", path: "a.bin", kind: "Binary", content: "AAE=" },
+			{ ...file, id: "d", path: "docs", kind: "Folder", content: "" },
+		],
+	});
+	assert.deepEqual(
+		listed.files.map((f) => [f.size, f.bytes, "content" in f]),
+		[
+			[4, 5, false],
+			[4, 2, false],
+			[0, 0, false],
+		],
 	);
 });
 it("allows nested paths without traversal or device prefixes", () => {

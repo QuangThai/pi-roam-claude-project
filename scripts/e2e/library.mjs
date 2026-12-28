@@ -589,12 +589,19 @@ async function largeBatch() {
 		await p.getByText("chapter-31.txt", { exact: false }).first().waitFor();
 		await click("Create project");
 		await p.locator(".qp-toolbar").waitFor({ timeout: 90000 });
+		const cdp = await p.context().newCDPSession(p);
+		await cdp.send("Network.enable");
+		let received = 0;
+		cdp.on("Network.webSocketFrameReceived", ({ response }) => {
+			received += response.payloadData.length;
+		});
 		await p.reload();
 		await p.getByRole("tab", { name: "Context", exact: true }).click();
 		const files = p.locator("details[data-file]");
 		await files.nth(batch.length - 1).waitFor();
 		assert.equal(await files.count(), batch.length);
 		assert.equal(await files.locator("pre, img, a[download]").count(), 0);
+		assert.ok(received < 1_500_000, `Received before opening: ${received}`);
 		const file = files.filter({ hasText: "chapter-31.txt" });
 		await file.locator("summary").click();
 		await file.locator("pre").waitFor();
@@ -812,9 +819,7 @@ async function groups() {
 		const picker = p.locator(".qp-sheet[data-new=false]");
 		const firstCard = picker.locator(".qp-grid > div").first();
 		await firstCard.waitFor();
-		const sample = await firstCard
-			.locator(":scope > button")
-			.getAttribute("aria-label");
+		const sample = await firstCard.locator(".qp-card-title > span").innerText();
 		for (const width of [1440, 390, 320]) {
 			await p.setViewportSize({ width, height: 800 });
 			for (const filtering of [false, true]) {
@@ -859,9 +864,7 @@ async function groups() {
 			.filter({ has: p.getByRole("heading", { name: /^Recent / }) });
 		const heading = group.locator("h3 button");
 		const card = group.locator(".qp-grid > div").first();
-		const name = await card
-			.locator(":scope > button")
-			.getAttribute("aria-label");
+		const name = await card.locator(".qp-card-title > span").innerText();
 		assert.ok(name);
 		for (const width of [390, 320, 1280]) {
 			await p.setViewportSize({ width, height: 800 });
@@ -892,7 +895,11 @@ async function groups() {
 			.click();
 		const search = list.getByLabel("Search projects", { exact: true });
 		await search.fill(name);
-		await list.getByRole("button", { name, exact: true }).first().waitFor();
+		// The accessible name holds everything the card shows: its title, then its time.
+		await list
+			.getByRole("button", { name: new RegExp(`^${name} \\S`) })
+			.first()
+			.waitFor();
 		await search.press("Escape");
 		await group.locator('button[aria-expanded="false"]').waitFor();
 		await heading.press("Space");

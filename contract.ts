@@ -171,6 +171,25 @@ export const library = obj({
 	files: arr(asset),
 });
 export type Library = Static<typeof library>;
+/** A stored file without its contents. `size` counts stored characters, `bytes` the original file. */
+export const assetInfo = obj({
+	id,
+	path: str(),
+	kind: oneOf("Text", "Image", "Binary", "Artifact", "Folder"),
+	mime: str(),
+	pinned: bool(),
+	at: int(),
+	size: int(),
+	bytes: int(),
+});
+export type AssetInfo = Static<typeof assetInfo>;
+export const catalog = obj({
+	enabled: bool(),
+	auto: bool(),
+	entries: arr(memoryItem),
+	files: arr(assetInfo),
+});
+export type Catalog = Static<typeof catalog>;
 export type Asset = Static<typeof asset>;
 export const cadence = oneOf("Once", "Daily", "Weekdays", "Weekly");
 export const plan = obj({
@@ -471,7 +490,8 @@ export const Board = projectPlugin.thing("board", {
 	}),
 	state: {
 		resources,
-		library,
+		// Contents can be megabytes, so every screen gets the catalog and reads one file at a time.
+		library: catalog,
 		timers,
 		controls,
 		worktrees,
@@ -502,6 +522,7 @@ export const Board = projectPlugin.thing("board", {
 			}),
 		),
 		editLibrary: method(libraryEdit),
+		fileContent: method(obj({ id }), str()),
 		editTask: method(taskEdit),
 		paired: method(
 			obj({ target: ThingId, epoch: int(), peerEpoch: int() }),
@@ -599,6 +620,7 @@ export const Board = projectPlugin.thing("board", {
 				"scheduleZone",
 				"resources",
 				"library",
+				"fileContent",
 				"timers",
 				"controls",
 				"worktrees",

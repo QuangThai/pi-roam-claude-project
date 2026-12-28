@@ -16,7 +16,7 @@ import {
 import { actionGuide } from "../core/actions.ts";
 import { sessionName } from "../core/answers.ts";
 import { locationTag, memoryText } from "../core/library.ts";
-import { enqueue, finish } from "../core/queue.ts";
+import { enqueue, finish, recentBatches } from "../core/queue.ts";
 import { sameFolder, locationOf } from "./validation.ts";
 import type { ProjectContext, ProjectMethods } from "./context.ts";
 
@@ -292,12 +292,12 @@ export function threadMethods({
 							c.model &&
 							c.location ===
 								locationTag(settings.repository, settings.isolate) &&
-							c.batches.length < 40 &&
+							recentBatches(c.batches).length < 40 &&
 							!c.batches.some((b) => b.steps.some((s) => s.request === request))
 								? {
 										...c,
 										batches: [
-											...c.batches,
+											...recentBatches(c.batches),
 											{
 												id: `manual-${request}`,
 												at: Date.now(),
@@ -315,7 +315,7 @@ export function threadMethods({
 					ctx,
 				);
 			}
-			return approved ? pump(ctx) : null;
+			return approved ? pump(ctx, request) : null;
 		},
 		finish: async ({ request, state, report, proof }, ctx) => {
 			const owner = person(ctx);
@@ -349,15 +349,15 @@ export function threadMethods({
 				throw invalid("args", "Wait for session delivery.");
 			creating.add(key);
 			try {
-				if (current.state === "Active") {
+				// Cancelling releases the slot even when the worker session is archived or removed.
+				if (current.state === "Active" && state !== "Cancelled") {
 					const { summary } = await inspect(current.id, ctx);
 					if (
-						state !== "Cancelled" &&
-						(!proof ||
-							proof.answerAt !== summary.answeredAt ||
-							!report.trim() ||
-							current.baseline < 0 ||
-							summary.answeredAt <= current.baseline)
+						!proof ||
+						proof.answerAt !== summary.answeredAt ||
+						!report.trim() ||
+						current.baseline < 0 ||
+						summary.answeredAt <= current.baseline
 					)
 						throw invalid("args", "A newer answer and a report are required.");
 				}

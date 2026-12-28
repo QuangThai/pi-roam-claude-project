@@ -6,8 +6,14 @@ import {
 	Popover,
 	useAction,
 } from "@earendil-works/pi-roam/v1/web";
-import { type ComponentProps, type ReactNode, useRef, useState } from "react";
-import type { Asset } from "../../contract.ts";
+import {
+	type ComponentProps,
+	type ReactNode,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
+import type { Asset, AssetInfo } from "../../contract.ts";
 import type { Props } from "./board-types.ts";
 
 type Panel = Pick<Props, "held">;
@@ -60,6 +66,64 @@ function FileDetails({
 	);
 }
 
+/** Loads one file when its row is opened. A stored file never changes, so its id is enough. */
+function FileContent({ held, file }: Panel & { file: AssetInfo }) {
+	const load = useAction(held),
+		read = held.can.read;
+	const [content, set] = useState<string>(),
+		[attempt, retry] = useState(0);
+	useEffect(() => {
+		if (!read) return;
+		let live = true;
+		void load.overlap(async (ctx) => {
+			const next = await read.fileContent({ id: file.id }, ctx);
+			if (live) set(next);
+		});
+		return () => {
+			live = false;
+		};
+	}, [read, load.overlap, file.id, attempt]);
+	if (content === undefined)
+		return load.error ? (
+			<div className="qp-actions">
+				<ErrorLine text={load.error} />
+				<Button
+					hierarchy="secondary"
+					density="compact"
+					type="button"
+					onClick={() => retry((n) => n + 1)}
+				>
+					Try again
+				</Button>
+			</div>
+		) : (
+			<output className="qp-loading">Loading file…</output>
+		);
+	const text = file.kind === "Text" || file.kind === "Artifact";
+	const url = text
+		? `data:text/plain;charset=utf-8,${encodeURIComponent(content)}`
+		: "data:" +
+			(file.kind === "Image" ? file.mime : "application/octet-stream") +
+			";base64," +
+			content;
+	return (
+		<>
+			{text ? (
+				<pre>{content.slice(0, 12000)}</pre>
+			) : file.kind === "Image" ? (
+				<img alt={file.path} src={url} />
+			) : (
+				<small>Binary file</small>
+			)}
+			<div className="qp-actions">
+				<a download={file.path.split("/").pop()} href={url}>
+					Download
+				</a>
+			</div>
+		</>
+	);
+}
+
 const fileDate = new Intl.DateTimeFormat("en", {
 	month: "short",
 	day: "numeric",
@@ -93,7 +157,7 @@ export function Files({
 	const write = held.can.write,
 		act = useAction(held);
 	const [folder, change] = useState(""),
-		[question, ask] = useState(""),
+		[questions, ask] = useState<Record<string, string>>({}),
 		[remove, confirm] = useState(""),
 		[sent, show] = useState("");
 	const folderTrigger = useRef<HTMLButtonElement | null>(null);
@@ -168,7 +232,7 @@ export function Files({
 				Number(b.pinned) - Number(a.pinned) ||
 				(sort === "Name" ? a.path.localeCompare(b.path) : b.at - a.at),
 		);
-	const used = files.reduce((sum, f) => sum + f.content.length, 0);
+	const used = files.reduce((sum, f) => sum + f.size, 0);
 	const titles = new Map(threads.map((t) => [t.id, t.title]));
 	const savedFiles = new Set(files.map((f) => f.id));
 	const reportTitle = (id: string) => titles.get(id) || "Worker report";
@@ -289,7 +353,9 @@ export function Files({
 						</Button>
 					</div>
 					<small>
-						Up to 1 MiB per file. All project viewers can read uploads.{" "}
+						Up to 1 MiB per file. All project viewers can read uploads.
+					</small>
+					<div className="qp-actions">
 						<Button
 							hierarchy="secondary"
 							density="compact"
@@ -298,7 +364,7 @@ export function Files({
 						>
 							Done
 						</Button>
-					</small>
+					</div>
 				</>
 			)}
 			{batchState.total > 0 && (
@@ -354,6 +420,7 @@ export function Files({
 				type !== "Links" && <small>No matching files</small>}
 			{rows.map((f) => {
 				const text = f.kind === "Text" || f.kind === "Artifact";
+				const question = questions[f.id] ?? "";
 				const actions = (
 					<div className="qp-file-actions">
 						<Button
@@ -412,24 +479,42 @@ export function Files({
 								>
 									{f.pinned ? "Unpin" : "Pin"}
 								</Button>
-								<Button
-									hierarchy="secondary"
-									density="compact"
-									type="button"
-									onClick={() =>
-										remove === f.id
-											? act.run((ctx) =>
+								{remove === f.id ? (
+									<>
+										{/* Keep takes the place of Remove, so a double click cannot delete. */}
+										<Button
+											hierarchy="secondary"
+											density="compact"
+											type="button"
+											onClick={() => confirm("")}
+										>
+											Keep
+										</Button>
+										<Button
+											hierarchy="secondary"
+											density="compact"
+											type="button"
+											className="qp-danger"
+											disabled={act.pending}
+											onClick={() =>
+												act.run((ctx) =>
 													write.editLibrary({ op: "Remove", id: f.id }, ctx),
 												)
-											: confirm(f.id)
-									}
-								>
-									{remove === f.id
-										? "Confirm remove"
-										: f.kind === "Folder"
-											? "Delete folder"
-											: "Remove"}
-								</Button>
+											}
+										>
+											Confirm remove
+										</Button>
+									</>
+								) : (
+									<Button
+										hierarchy="secondary"
+										density="compact"
+										type="button"
+										onClick={() => confirm(f.id)}
+									>
+										{f.kind === "Folder" ? "Delete folder" : "Remove"}
+									</Button>
+								)}
 							</>
 						)}
 					</div>
@@ -459,12 +544,6 @@ export function Files({
 							}
 						>
 							{() => {
-								const url = text
-									? `data:text/plain;charset=utf-8,${encodeURIComponent(f.content)}`
-									: "data:" +
-										(f.kind === "Image" ? f.mime : "application/octet-stream") +
-										";base64," +
-										f.content;
 								return (
 									<>
 										{f.kind !== "Folder" && actions}
@@ -491,20 +570,7 @@ export function Files({
 												) : (
 													<>
 														<dt>Size</dt>
-														<dd>
-															{(text
-																? new Blob([f.content]).size
-																: Math.max(
-																		0,
-																		Math.floor(
-																			(f.content.replace(/=+$/, "").length *
-																				3) /
-																				4,
-																		),
-																	)
-															).toLocaleString()}{" "}
-															bytes
-														</dd>
+														<dd>{f.bytes.toLocaleString()} bytes</dd>
 													</>
 												)}
 											</dl>
@@ -522,52 +588,38 @@ export function Files({
 												Open folder
 											</Button>
 										) : (
-											<>
-												{text ? (
-													<pre>{f.content.slice(0, 12000)}</pre>
-												) : f.kind === "Image" ? (
-													<img alt={f.path} src={url} />
-												) : (
-													<small>Binary file</small>
-												)}
-												<a download={f.path.split("/").pop()} href={url}>
-													Download
-												</a>
-											</>
+											<FileContent held={held} file={f} />
 										)}
-										{write && (
-											<>
-												{" "}
-												{text && (
-													<>
-														<Input
-															aria-label="Question about file"
-															value={question}
-															onChange={(e) => ask(e.target.value)}
-															placeholder="Ask about the first 12,000 characters"
-														/>
-														<Button
-															hierarchy="secondary"
-															density="compact"
-															type="button"
-															disabled={!question.trim() || act.pending}
-															onClick={() =>
-																act.run(async (ctx) => {
-																	await write.editLibrary(
-																		{ op: "Send", id: f.id, text: question },
-																		ctx,
-																	);
-																	ask("");
-																	show(f.id);
-																})
-															}
-														>
-															Ask coordinator
-														</Button>
-														{sent === f.id && <small>Sent</small>}
-													</>
-												)}
-											</>
+										{write && text && (
+											<div className="qp-ask">
+												<Input
+													aria-label="Question about file"
+													value={question}
+													onChange={(e) =>
+														ask({ ...questions, [f.id]: e.target.value })
+													}
+													placeholder="Ask about the first 12,000 characters"
+												/>
+												<Button
+													hierarchy="secondary"
+													density="compact"
+													type="button"
+													disabled={!question.trim() || act.pending}
+													onClick={() =>
+														act.run(async (ctx) => {
+															await write.editLibrary(
+																{ op: "Send", id: f.id, text: question },
+																ctx,
+															);
+															ask((rows) => ({ ...rows, [f.id]: "" }));
+															show(f.id);
+														})
+													}
+												>
+													Ask coordinator
+												</Button>
+												{sent === f.id && <small>Sent</small>}
+											</div>
 										)}
 									</>
 								);
@@ -628,66 +680,68 @@ export function Files({
 									{r.state} · {r.proof.checks}
 								</small>
 								<pre>{r.report}</pre>
-								<a
-									download="report.md"
-									href={`data:text/plain;charset=utf-8,${encodeURIComponent(r.report)}`}
-								>
-									Download
-								</a>{" "}
-								{write && (
-									<Button
-										hierarchy="secondary"
-										density="compact"
-										type="button"
-										disabled={act.pending || savedFiles.has(r.request)}
-										onClick={() =>
-											act.run((ctx) =>
-												write.editLibrary(
-													{
-														op: "Upload",
-														id: r.request,
-														file: {
+								<div className="qp-actions">
+									{write && (
+										<Button
+											hierarchy="secondary"
+											density="compact"
+											type="button"
+											disabled={act.pending || savedFiles.has(r.request)}
+											onClick={() =>
+												act.run((ctx) =>
+													write.editLibrary(
+														{
+															op: "Upload",
 															id: r.request,
-															path: `Artifacts/${r.request}.md`,
-															kind: "Artifact",
-															mime: "text/markdown",
-															content: r.report,
-															pinned: false,
-															at: Date.now(),
+															file: {
+																id: r.request,
+																path: `Artifacts/${r.request}.md`,
+																kind: "Artifact",
+																mime: "text/markdown",
+																content: r.report,
+																pinned: false,
+																at: Date.now(),
+															},
 														},
-													},
-													ctx,
-												),
-											)
-										}
+														ctx,
+													),
+												)
+											}
+										>
+											{savedFiles.has(r.request)
+												? "Saved to files"
+												: "Save to files"}
+										</Button>
+									)}
+									{write && (
+										<Button
+											hierarchy="secondary"
+											density="compact"
+											type="button"
+											onClick={() =>
+												act.run((ctx) =>
+													write.editLibrary(
+														{
+															op: "Remember",
+															text: r.report.slice(0, 3000),
+															source: title,
+															id: crypto.randomUUID(),
+														},
+														ctx,
+													),
+												)
+											}
+										>
+											Save to memory
+										</Button>
+									)}
+									<a
+										download="report.md"
+										href={`data:text/plain;charset=utf-8,${encodeURIComponent(r.report)}`}
 									>
-										{savedFiles.has(r.request)
-											? "Saved to files"
-											: "Save to files"}
-									</Button>
-								)}
-								{write && (
-									<Button
-										hierarchy="secondary"
-										density="compact"
-										type="button"
-										onClick={() =>
-											act.run((ctx) =>
-												write.editLibrary(
-													{
-														op: "Remember",
-														text: r.report.slice(0, 3000),
-														source: title,
-														id: crypto.randomUUID(),
-													},
-													ctx,
-												),
-											)
-										}
-									>
-										Save to memory
-									</Button>
-								)}
+										Download
+									</a>
+								</div>
 							</>
 						)}
 					</FileDetails>

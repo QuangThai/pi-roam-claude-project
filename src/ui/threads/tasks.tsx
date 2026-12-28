@@ -65,8 +65,23 @@ export function TaskList({
 		edit(id);
 		type(title);
 	}
+	const root = useRef<HTMLElement>(null);
+	const edited = useRef<string | null>(null);
 	useLayoutEffect(() => {
-		if (editing !== null && expanded) field.current?.focus();
+		if (editing !== null) {
+			edited.current = editing;
+			if (expanded) field.current?.focus();
+			return;
+		}
+		if (edited.current === null) return;
+		const row = Array.from(
+			root.current?.querySelectorAll<HTMLElement>("[data-task]") ?? [],
+		).find((n) => n.dataset.task === edited.current);
+		edited.current = null;
+		(
+			row?.querySelector<HTMLElement>(".qp-task-actions button:last-child") ??
+			root.current?.querySelector<HTMLElement>('[aria-label="Add task"]')
+		)?.focus();
 	}, [editing, expanded]);
 	function change(task: Todo, state: Todo["state"]) {
 		if (write)
@@ -76,7 +91,7 @@ export function TaskList({
 	}
 	if (!write && !all.length) return null;
 	return (
-		<section className="qp-todos" aria-label={label}>
+		<section ref={root} className="qp-todos" aria-label={label}>
 			<div className="qp-task-head">
 				<Button
 					hierarchy="secondary"
@@ -131,7 +146,12 @@ export function TaskList({
 			{expanded && (
 				<div className="qp-task-body">
 					{all.map((t) => (
-						<div key={t.id} className="qp-task" data-state={t.state}>
+						<div
+							key={t.id}
+							className="qp-task"
+							data-task={t.id}
+							data-state={t.state}
+						>
 							<TaskCheckbox
 								checked={t.state === "Done"}
 								aria-label={`Complete ${t.title}`}
@@ -191,7 +211,11 @@ export function TaskList({
 								});
 							}}
 							onKeyDown={(e) => {
-								if (e.key === "Escape") edit(null);
+								if (e.key !== "Escape") return;
+								// The thread pane closes its details on Escape. Close only this editor.
+								e.preventDefault();
+								e.stopPropagation();
+								edit(null);
 							}}
 						>
 							<Input

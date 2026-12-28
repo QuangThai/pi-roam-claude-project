@@ -81,7 +81,7 @@ export async function projectAction(p, name) {
 			.locator(".qp-main .qp-frame")
 			.first()
 			.waitFor({ state: "attached" });
-	await p.getByRole("button", { name: "Project actions", exact: true }).click();
+	await p.getByRole("button", { name: /: project actions$/ }).click();
 	await p.getByRole("menuitem", { name, exact: true }).click();
 }
 
