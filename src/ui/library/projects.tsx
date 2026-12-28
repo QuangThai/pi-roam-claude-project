@@ -783,8 +783,8 @@ function LibraryPage({
 							New project
 						</Button>
 					)}
+					{!page && dismiss}
 				</div>
-				{!page && dismiss}
 			</div>
 			{feedback && <output>{feedback}</output>}
 			<div className="qp-project-scroll" key={needle ? "filtered" : "all"}>

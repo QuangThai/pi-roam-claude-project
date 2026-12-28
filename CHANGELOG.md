@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.17.8]
+
+- Reveal invalid settings across sections and keep focused editors visible on resize.
+- Fit search actions and overview tabs to their available width. Collapse worker details on short screens and reserve space for the conversation.
+
 ## [0.17.7]
 
 - Keep note actions stable while typing and group the close control with the active project tab.

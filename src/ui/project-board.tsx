@@ -218,6 +218,8 @@ function ScopedBoard(props: Props) {
 	const returnTo = useRef<HTMLElement | null>(null);
 	const overviewOrigin = useRef<HTMLButtonElement | null>(null);
 	const overviewButton = useRef<HTMLButtonElement>(null);
+	const [invalidLimit, setInvalidLimit] = useState(false);
+	const limitInput = useRef<HTMLInputElement>(null);
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	useLayoutEffect(() => {
 		if (!settingsOpen) return;
@@ -236,6 +238,7 @@ function ScopedBoard(props: Props) {
 		return () => resize.disconnect();
 	}, [section, settingsOpen]);
 	function closeSettings() {
+		setInvalidLimit(false);
 		writeDraft(draftKey("settings"));
 		if (!returnTo.current?.getClientRects().length) {
 			const buttons = overview.current
@@ -454,6 +457,62 @@ function ScopedBoard(props: Props) {
 	const active = session("coordinator"),
 		worker = session(selected);
 	const overview = useRef<HTMLElement>(null);
+	const [folded, foldDetails] = useState(false);
+	const detailsVisible = options && !folded;
+	useLayoutEffect(() => {
+		const pane = workerPane.current;
+		if (!pane || !worker || !visible) return;
+		let short: boolean | undefined;
+		const observer = new ResizeObserver(() => {
+			const next = pane.clientHeight < 460;
+			if (next !== short) {
+				short = next;
+				foldDetails(
+					next && !pane.querySelector(".qp-todos :focus, .qp-run :focus"),
+				);
+			}
+		});
+		observer.observe(pane);
+		return () => observer.disconnect();
+	}, [worker, visible]);
+	// Resize only the visible project pane. Do not scroll the entire host page.
+	useLayoutEffect(() => {
+		const panes = [
+			overview.current,
+			workerPane.current,
+			settings.current,
+		].filter((el): el is HTMLElement => !!el);
+		let frame = 0;
+		const observer = new ResizeObserver(() => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(() => {
+				const target = document.activeElement;
+				if (
+					!(target instanceof HTMLElement) ||
+					!target.matches(
+						'input, textarea, [contenteditable="true"], [role="textbox"]',
+					)
+				)
+					return;
+				const pane = panes.find((p) => p.contains(target));
+				if (!pane || !target.getClientRects().length) return;
+				const rect = target.getBoundingClientRect(),
+					bounds = pane.getBoundingClientRect();
+				if (
+					rect.top < bounds.top ||
+					rect.bottom > bounds.bottom ||
+					rect.bottom > innerHeight ||
+					rect.top < 0
+				)
+					target.scrollIntoView({ block: "center", inline: "nearest" });
+			});
+		});
+		for (const pane of panes) observer.observe(pane);
+		return () => {
+			observer.disconnect();
+			cancelAnimationFrame(frame);
+		};
+	}, [selected, visible, settingsOpen, tab]);
 	useEffect(() => {
 		const key = `qp.open.${thing}`;
 		function visit(target: string) {
@@ -1014,7 +1073,8 @@ function ScopedBoard(props: Props) {
 					<aside
 						inert={settingsOpen}
 						onKeyDown={(e) => {
-							if (e.key === "Escape" && options && !popup) showOptions(false);
+							if (e.key === "Escape" && detailsVisible && !popup)
+								showOptions(false);
 							if (
 								e.ctrlKey &&
 								e.altKey &&
@@ -1027,7 +1087,8 @@ function ScopedBoard(props: Props) {
 							}
 						}}
 						data-resolved={resolved}
-						data-options={options}
+						data-options={detailsVisible}
+						data-folded={folded && options}
 						ref={workerPane}
 						className="qp-worker-pane"
 						hidden={!visible}
@@ -1213,10 +1274,14 @@ function ScopedBoard(props: Props) {
 													<Menu.Item
 														onClick={() => {
 															pop("");
-															showOptions(!options);
+															foldDetails(false);
+															showOptions(!detailsVisible);
+															workerPane.current?.scrollTo(0, 0);
 														}}
 													>
-														{options ? "Hide thread details" : "Thread details"}
+														{detailsVisible
+															? "Hide thread details"
+															: "Thread details"}
 													</Menu.Item>
 												)}
 											</Menu.Popup>
@@ -2231,6 +2296,11 @@ function ScopedBoard(props: Props) {
 														type="button"
 														key={name}
 														aria-pressed={section === name}
+														aria-describedby={
+															name === "General" && invalidLimit
+																? "qp-limit-error"
+																: undefined
+														}
 														onFocus={(e) =>
 															e.currentTarget.scrollIntoView({
 																block: "nearest",
@@ -2246,12 +2316,34 @@ function ScopedBoard(props: Props) {
 													>
 														<Icon />
 														{name}
+														{name === "General" && invalidLimit && (
+															<span
+																aria-hidden="true"
+																className="qp-error-mark"
+															>
+																!
+															</span>
+														)}
 													</Button>
 												);
 											})}
 										</nav>
 										<form
 											className="qp-prefs"
+											onInvalid={(event) => {
+												if (event.target !== limitInput.current) return;
+												event.preventDefault();
+												setInvalidLimit(true);
+												sectionTo("General");
+												requestAnimationFrame(() => {
+													const field = limitInput.current;
+													field?.focus({ preventScroll: true });
+													field?.scrollIntoView({
+														block: "center",
+														inline: "nearest",
+													});
+												});
+											}}
 											onSubmit={(e) => {
 												e.preventDefault();
 												if (action.pending) return;
@@ -2386,6 +2478,18 @@ function ScopedBoard(props: Props) {
 													Concurrent assignments (1–6)
 													<input
 														type="number"
+														ref={limitInput}
+														onBlur={(e) =>
+															setInvalidLimit(!e.currentTarget.validity.valid)
+														}
+														aria-invalid={invalidLimit}
+														aria-describedby={
+															invalidLimit ? "qp-limit-error" : undefined
+														}
+														onInput={(e) => {
+															if (e.currentTarget.validity.valid)
+																setInvalidLimit(false);
+														}}
 														min="1"
 														max="6"
 														required
@@ -2402,6 +2506,15 @@ function ScopedBoard(props: Props) {
 															})
 														}
 													/>
+													{invalidLimit && (
+														<small
+															className="qp-field-error"
+															role="alert"
+															id="qp-limit-error"
+														>
+															Enter a whole number from 1 to 6.
+														</small>
+													)}
 												</label>
 												{write && (
 													<div className="qp-archive-row">

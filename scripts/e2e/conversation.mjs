@@ -93,6 +93,48 @@ async function approval() {
 			const draft = worker.locator("[role=textbox]").first();
 			await draft.fill("Cedar unsent draft");
 			const original = await draft.elementHandle();
+			const viewport = p.viewportSize();
+			await click("Thread controls");
+			await p
+				.getByRole("menuitem", { name: "Thread details", exact: true })
+				.click();
+			await worker.locator(".qp-todos").waitFor();
+			for (const height of [320, 350, 390, 420, 450]) {
+				await p.setViewportSize({ width: 844, height });
+				await worker.locator(".qp-todos").waitFor({ state: "hidden" });
+				await draft.focus();
+				await p.waitForFunction(() => {
+					const el = document.activeElement;
+					const bounds = el.getBoundingClientRect();
+					if (
+						!el.closest(".qp-worker-pane") ||
+						bounds.bottom > innerHeight ||
+						bounds.top < 0
+					)
+						return false;
+					for (
+						let parent = el.parentElement;
+						parent;
+						parent = parent.parentElement
+					) {
+						if (getComputedStyle(parent).overflowY === "visible") continue;
+						const r = parent.getBoundingClientRect();
+						if (bounds.bottom > r.bottom + 1 || bounds.top < r.top - 1)
+							return false;
+					}
+					return true;
+				});
+				assert.equal((await draft.innerText()).trim(), "Cedar unsent draft");
+			}
+			await p.setViewportSize(viewport);
+			await worker.locator(".qp-todos").waitFor();
+			await click("Thread controls");
+			await p
+				.getByRole("menuitem", { name: "Hide thread details", exact: true })
+				.click();
+			console.log(
+				"PASS short worker pane, restored details and unchanged unsent draft",
+			);
 			for (const name of ["Context", "Threads"]) {
 				await p.getByRole("tab", { name, exact: true }).click();
 				assert.ok(await original.evaluate((node) => node.isConnected));

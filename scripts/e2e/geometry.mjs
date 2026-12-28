@@ -64,6 +64,37 @@ await run(async (p) => {
 		same(a.y + a.height / 2, b.y + b.height / 2, "Menu icon y");
 	}
 	console.log("PASS picker header and hover");
+	await click("Search projects", picker);
+	const search = picker.locator(".qp-project-search input").first();
+	await search.fill("Cedar");
+	for (const w of [
+		320, 367, 368, 375, 409, 410, 412, 430, 540, 541, 600, 601, 768, 844, 900,
+		901, 1440,
+	]) {
+		await size(w);
+		await aligned(
+			button("Sort projects", picker),
+			button("Close", picker),
+			"Search toolbar",
+			false,
+		);
+		const field = await rect(search);
+		assert.ok(field.width >= 135, `Search input too narrow at ${w}`);
+		assert.ok(await picker.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
+	}
+	await size(430);
+	await search.focus();
+	await p.keyboard.press("Tab");
+	assert.ok(
+		await button("Clear search", picker).evaluate(
+			(e) => e === document.activeElement,
+		),
+	);
+	await p.keyboard.press("Shift+Tab");
+	assert.ok(await search.evaluate((e) => e === document.activeElement));
+	await p.keyboard.press("Escape");
+	await p.keyboard.press("Escape");
+	console.log("PASS responsive search, focus and toolbar");
 	await click("New project", picker);
 	const name = picker.getByLabel("Project name", { exact: true });
 	await click("Create project", picker);
@@ -103,6 +134,20 @@ await run(async (p) => {
 			"Settings profile",
 		);
 	}
+	const limit = settings.locator('input[type="number"]').first();
+	await limit.fill("99");
+	await click("Memory", settings.locator("nav"));
+	await click("Save settings", settings);
+	await settings.locator("#qp-limit-error:visible").waitFor();
+	await settings.locator('input[type="number"]:focus').waitFor();
+	assert.ok(await limit.evaluate((e) => e.validity.rangeOverflow));
+	await limit.fill("2");
+	await settings.locator("#qp-limit-error").waitFor({ state: "hidden" });
+	await click("Close settings", settings);
+	if (await button("Discard changes").isVisible())
+		await click("Discard changes");
+	await settings.waitFor({ state: "hidden" });
+	await click("Project settings");
 	await click("Memory", settings.locator("nav"));
 	const action = button("Open project memory", settings);
 	const area = settings.locator(".qp-memory-settings textarea").first();
@@ -144,5 +189,37 @@ await run(async (p) => {
 		);
 		console.log("PASS note and tabs", w);
 	}
+	await size(320);
+	await note.fill("Review this draft while rotating. ".repeat(8));
+	await note.press("Control+End");
+	for (const h of [320, 350, 390, 420, 450]) {
+		await p.setViewportSize({ width: 844, height: h });
+		await settle();
+		await settle();
+		const r = await rect(note);
+		assert.ok(r.y >= 0 && r.y + r.height <= h, `Hidden editor at ${h}`);
+		assert.ok(await note.evaluate((e) => e === document.activeElement));
+	}
+	await click("Clear draft");
+	await size(1440);
+	await click("New tab");
+	await p
+		.getByRole("menuitem", { name: "Scheduled tasks", exact: true })
+		.click();
+	const strip = p.locator(".qp-tab-list");
+	for (const w of [
+		367, 368, 375, 390, 409, 410, 412, 430, 540, 541, 600, 601, 900, 901,
+	]) {
+		await size(w);
+		if (!(await strip.isVisible()))
+			await p.locator(".qp-top-toggle:visible").first().click();
+		assert.ok(
+			await strip.evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+			`Clipped tabs at ${w}`,
+		);
+	}
+	console.log(
+		"PASS cross-section validation, editor rotation and complete tabs",
+	);
 	assert.deepEqual(errors, []);
 });

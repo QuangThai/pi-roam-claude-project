@@ -945,11 +945,6 @@
 	overflow-wrap: anywhere;
 }
 @media (max-width: 540px) {
-	.qp-library .qp-project-search {
-		order: 5;
-		width: 100%;
-	}
-
 	.qp-page main.qp-library {
 		padding: 24px 16px;
 	}

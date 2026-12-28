@@ -102,3 +102,7 @@ try {
 ### Responsive geometry
 
 Run `node scripts/e2e/geometry.mjs` with PROJECT_FRESH=1 on an isolated 8918 lab containing sample projects and the deterministic provider. Repeat with Inkwell enabled and disabled. The suite creates a disposable project, checks the picker header and hover alignment, validates creation and settings rows, and measures the note editor before typing, during editing and after clearing at 12 widths. The 844 px case uses a 390 px height. Measure only after the browser has scrolled the editor into view.
+
+### Short panels and validation
+
+With PROJECT_FRESH=1, run `node scripts/e2e/geometry.mjs` and `node scripts/e2e/conversation.mjs approval` on the disposable 8918 lab. Geometry covers open search, keyboard traversal, narrow Scheduled tabs, cross-section validation and editor visibility at heights from 320 to 450 px. Approval checks that the worker draft remains visible on short screens, details return after resizing, and switching views preserves the conversation.
