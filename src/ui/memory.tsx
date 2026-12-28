@@ -1,3 +1,4 @@
+import { readDraft, writeDraft } from "./drafts.ts";
 import { Button, Search, Switch, TextArea } from "@earendil-works/elanor-react";
 import { ErrorLine, useAction } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
@@ -6,9 +7,13 @@ import type { Props } from "./board-types.ts";
 
 import { projectDate as date } from "./board-types.ts";
 const PreferenceSwitch = Switch.Root;
-type Panel = Pick<Props, "held"> & { hidden: boolean };
-export function Memory({ held, hidden }: Panel) {
-	const [note, set] = useState("");
+type Panel = Pick<Props, "held"> & { hidden: boolean; draftKey: string };
+export function Memory({ held, hidden, draftKey }: Panel) {
+	const [note, change] = useState(() => readDraft<string>(draftKey, ""));
+	function set(value: string) {
+		change(value);
+		writeDraft(draftKey, value);
+	}
 	const { enabled, auto, entries } = held.data.library;
 	const [query, search] = useState("");
 	const [editing, edit] = useState<(typeof entries)[number]>();
@@ -221,34 +226,47 @@ export function Memory({ held, hidden }: Panel) {
 				</article>
 			))}
 			{write && (
-				<div className="qp-memory-compose">
-					<TextArea
-						rows={2}
-						aria-label="New memory"
-						disabled={action.pending}
-						placeholder="Add a project note"
-						value={note}
-						maxLength={3000}
-						onChange={(e) => set(e.target.value)}
-					/>
-					<Button
-						hierarchy="secondary"
-						density="compact"
-						type="button"
-						disabled={!note.trim() || action.pending}
-						onClick={() =>
-							action.run(async (ctx) => {
-								await write.editLibrary(
-									{ op: "Remember", id: crypto.randomUUID(), text: note },
-									ctx,
-								);
-								set("");
-							})
-						}
-					>
-						Save memory
-					</Button>
-				</div>
+				<>
+					{note && (
+						<Button
+							hierarchy="tertiary"
+							type="button"
+							density="compact"
+							onClick={() => set("")}
+							disabled={action.pending}
+						>
+							Clear draft
+						</Button>
+					)}
+					<div className="qp-memory-compose">
+						<TextArea
+							rows={2}
+							aria-label="New memory"
+							disabled={action.pending}
+							placeholder="Add a project note"
+							value={note}
+							maxLength={3000}
+							onChange={(e) => set(e.target.value)}
+						/>
+						<Button
+							hierarchy="secondary"
+							density="compact"
+							type="button"
+							disabled={!note.trim() || action.pending}
+							onClick={() =>
+								action.run(async (ctx) => {
+									await write.editLibrary(
+										{ op: "Remember", id: crypto.randomUUID(), text: note },
+										ctx,
+									);
+									set("");
+								})
+							}
+						>
+							Save memory
+						</Button>
+					</div>
+				</>
 			)}
 			<ErrorLine text={action.error} />
 		</section>

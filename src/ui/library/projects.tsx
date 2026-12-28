@@ -1,3 +1,4 @@
+import { readDraft, writeDraft } from "../drafts.ts";
 import { useDiscard } from "../components/discard.tsx";
 import {
 	Button,
@@ -306,6 +307,15 @@ function LibraryPage({
 		held?.data.info.workspace ?? PI_WORKSPACE,
 		me?.kind === "person" ? me.person : "",
 	);
+	const creationKey = me?.kind === "person" ? `${saved}.newProject` : "";
+	const [nameError, invalidName] = useState(false);
+	useEffect(() => {
+		if (creating)
+			writeDraft(
+				creationKey,
+				name || goal || icon ? { name, goal, icon } : undefined,
+			);
+	}, [creating, creationKey, name, goal, icon]);
 	const version = useRailRefresh(saved);
 	const fold = useProjectFolds(saved);
 
@@ -322,35 +332,46 @@ function LibraryPage({
 	const children = held?.data.children.rows;
 	const sources = useMemo(
 		() =>
-			(children ?? [])
-				.filter(
-					(r) =>
-						r.presence.kind === "present" &&
-						(r.kind === SessionWorkspace.name || r.kind === Project.name),
-				)
-				.map((r) => ({
-					id: r.workspace,
-					name: r.name,
-					chat: r.kind === SessionWorkspace.name,
-					at: r.presence.kind === "present" ? (r.presence.touchedAt ?? 0) : 0,
-				}))
-				.sort((a, b) => b.at - a.at || a.name.localeCompare(b.name)),
-		[children],
+			!creating
+				? []
+				: (children ?? [])
+						.filter(
+							(r) =>
+								r.presence.kind === "present" &&
+								(r.kind === SessionWorkspace.name || r.kind === Project.name),
+						)
+						.map((r) => ({
+							id: r.workspace,
+							name: r.name,
+							chat: r.kind === SessionWorkspace.name,
+							at:
+								r.presence.kind === "present" ? (r.presence.touchedAt ?? 0) : 0,
+						}))
+						.sort((a, b) => b.at - a.at || a.name.localeCompare(b.name)),
+		[children, creating],
 	);
-	const suggestions = sources
-		.filter((row) => !row.chat && !places.some((item) => item.id === row.id))
-		.slice(0, 3);
+	const suggestions = !creating
+		? []
+		: sources
+				.filter(
+					(row) => !row.chat && !places.some((item) => item.id === row.id),
+				)
+				.slice(0, 3);
 	const matches = (name: string) =>
 		name.toLowerCase().includes(find.trim().toLowerCase());
-	const candidates = sources.filter(
-		(row) => row.chat === (source === "chats") && matches(row.name),
-	);
-	const things = all.filter(
-		(r) =>
-			r.kind === (source === "docs" ? DocumentKind.name : Board.name) &&
-			r.letIn &&
-			matches(r.name),
-	);
+	const candidates = !source
+		? []
+		: sources.filter(
+				(row) => row.chat === (source === "chats") && matches(row.name),
+			);
+	const things = !source
+		? []
+		: all.filter(
+				(r) =>
+					r.kind === (source === "docs" ? DocumentKind.name : Board.name) &&
+					r.letIn &&
+					matches(r.name),
+			);
 	const attached =
 		places.length +
 		documents.length +
@@ -379,6 +400,8 @@ function LibraryPage({
 		);
 	}
 	function resetCreation() {
+		writeDraft(creationKey);
+		invalidName(false);
 		set("");
 		describe("");
 		choose(0);
@@ -456,67 +479,75 @@ function LibraryPage({
 				});
 		return result;
 	}, [children]);
-	const ordered = useMemo(
-		() =>
-			projectRows
-				.map((r, index) => {
-					const board = boards[index];
-					const current = board?.kind === "ready" ? board.held : undefined;
-					const data = current?.data;
-					const activity = new Map<string, string>();
-					let updated = 0;
-					for (const link of data?.links ?? []) {
-						const session = presence.get(link.session);
-						if (!session) continue;
-						updated = Math.max(updated, session.time);
-						if (session.attention) activity.set(link.id, session.attention);
-					}
-					for (const thread of data?.threads ?? [])
-						updated = Math.max(updated, thread.created ?? 0);
-					const pref = r.pref;
-					const created = pref.created;
-					const timestamp =
-						sort === "Created"
-							? created
-							: sort === "Opened"
-								? pref.opened
-								: Math.max(created, updated);
-					const isPinned = pref.pinned;
-					const state = data?.archived
-						? ""
-						: projectActivity(data?.threads ?? [], activity);
+	const ordered = useMemo(() => {
+		const dates = new Map<number, string>();
+		return projectRows
+			.map((r, index) => {
+				const board = boards[index];
+				const current = board?.kind === "ready" ? board.held : undefined;
+				const data = current?.data;
+				const activity = new Map<string, string>();
+				let updated = 0;
+				for (const link of data?.links ?? []) {
+					const session = presence.get(link.session);
+					if (!session) continue;
+					updated = Math.max(updated, session.time);
+					if (session.attention) activity.set(link.id, session.attention);
+				}
+				for (const thread of data?.threads ?? [])
+					updated = Math.max(updated, thread.created ?? 0);
+				const pref = r.pref;
+				const created = pref.created;
+				const timestamp =
+					sort === "Created"
+						? created
+						: sort === "Opened"
+							? pref.opened
+							: Math.max(created, updated);
+				const isPinned = pref.pinned;
+				const state = data?.archived
+					? ""
+					: projectActivity(data?.threads ?? [], activity);
+				let dateText = dates.get(timestamp);
+				if (dateText === undefined) {
 					const date = new Date(timestamp);
-					return {
-						...r,
-						archived: data?.archived ?? false,
-						editable: !!current?.can.write,
-						icon: data?.config.icon,
-						timestamp,
-						isPinned,
-						unread: pref.unread,
-						position: pref.position,
+					dateText =
+						sort === "Opened" && !timestamp
+							? "Not opened here"
+							: !timestamp || !Number.isFinite(date.getTime())
+								? "Date unavailable"
+								: (date.getFullYear() === year ? monthDay : fullDate).format(
+										date,
+									);
+					dates.set(timestamp, dateText);
+				}
+				return {
+					...r,
+					archived: data?.archived ?? false,
+					editable: !!current?.can.write,
+					icon: data?.config.icon,
+					timestamp,
+					isPinned,
+					unread: pref.unread,
+					position: pref.position,
 
-						state,
-						dateText:
-							sort === "Opened" && !timestamp
-								? "Not opened here"
-								: !timestamp || !Number.isFinite(date.getTime())
-									? "Date unavailable"
-									: (date.getFullYear() === year ? monthDay : fullDate).format(
-											date,
-										),
-					};
-				})
-				.sort((a, b) =>
-					sort === "A to Z"
-						? a.name.localeCompare(b.name)
-						: b.timestamp - a.timestamp || a.name.localeCompare(b.name),
-				),
-		[projectRows, boards, presence, sort, year],
-	);
+					state,
+					dateText,
+				};
+			})
+			.sort((a, b) =>
+				sort === "A to Z"
+					? a.name.localeCompare(b.name)
+					: b.timestamp - a.timestamp || a.name.localeCompare(b.name),
+			);
+	}, [projectRows, boards, presence, sort, year]);
 	const rows = needle
 		? ordered.filter((r) => r.name.toLowerCase().includes(needle))
 		: ordered;
+	const loading = boards.some((b) => b.kind === "loading");
+	const unavailable = boards.some(
+		(b) => b.kind !== "loading" && b.kind !== "ready",
+	);
 	const restoreSearch = useRef(false);
 	function closeSearch() {
 		if (query) {
@@ -737,6 +768,14 @@ function LibraryPage({
 							className="qp-primary"
 							type="button"
 							onClick={() => {
+								const recovered = readDraft(creationKey, {
+									name: "",
+									goal: "",
+									icon: 0,
+								});
+								set(recovered.name);
+								describe(recovered.goal);
+								choose(recovered.icon);
 								create(true);
 								if (page) browseState(true);
 							}}
@@ -749,6 +788,13 @@ function LibraryPage({
 			</div>
 			{feedback && <output>{feedback}</output>}
 			<div className="qp-project-scroll" key={needle ? "filtered" : "all"}>
+				{loading ? (
+					<output>Loading project details…</output>
+				) : unavailable ? (
+					<small role="alert">
+						Some project details are unavailable. Reopen Projects to retry.
+					</small>
+				) : null}
 				{listed.kind !== "ready" ? (
 					<p>
 						{listed.kind === "loading"
@@ -1053,7 +1099,12 @@ function LibraryPage({
 									<form
 										onSubmit={(e) => {
 											e.preventDefault();
-											if (!make || !name.trim() || action.pending) return;
+											if (!name.trim()) {
+												invalidName(true);
+												nameInput.current?.focus();
+												return;
+											}
+											if (!make || action.pending) return;
 											if (unfinished) {
 												pick("drive");
 												warn("Add or clear the unfinished folder link first.");
@@ -1155,9 +1206,21 @@ function LibraryPage({
 												placeholder="Project name"
 												maxLength={100}
 												value={name}
-												onChange={(e) => set(e.target.value)}
+												aria-invalid={nameError}
+												aria-describedby={
+													nameError ? "qp-name-error" : undefined
+												}
+												onChange={(e) => {
+													set(e.target.value);
+													invalidName(false);
+												}}
 											/>
 										</div>
+										{nameError && (
+											<small role="alert" id="qp-name-error">
+												Enter a project name.
+											</small>
+										)}
 										<label>
 											What do you want to work on? <small>(optional)</small>
 											<TextArea
@@ -1707,7 +1770,7 @@ function LibraryPage({
 												hierarchy="primary"
 												density="compact"
 												type="submit"
-												disabled={!name.trim() || action.pending}
+												disabled={action.pending}
 											>
 												Create project
 											</Button>

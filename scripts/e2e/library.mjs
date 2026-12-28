@@ -313,6 +313,17 @@ async function preferences() {
 		await panel.getByLabel("New tab", { exact: true }).click();
 		await p.getByRole("menuitem", { name: "Scheduled tasks" }).click();
 		await click("New schedule", panel);
+		const timing = panel.locator(".qp-timing");
+		const first = timing.locator('input[type="datetime-local"]');
+		const repeat = timing.locator("button.qp-dropdown");
+		const a = await first.boundingBox(),
+			b = await repeat.boundingBox();
+		assert.ok(
+			Math.abs(a.y - b.y) < 1 &&
+				Math.abs(a.height - b.height) < 1 &&
+				Math.abs(a.y + a.height - b.y - b.height) < 1,
+			"Schedule controls must align",
+		);
 		const nameBottom = await panel
 			.getByLabel("Name", { exact: true })
 			.evaluate((e) => e.getBoundingClientRect().bottom);
@@ -336,6 +347,25 @@ async function preferences() {
 		await panel.locator(".qp-timezone").waitFor();
 		await click("Close tab", panel);
 		assert.equal(await panel.locator(".qp-schedule-pane").count(), 0);
+		await p.reload();
+		await panel.getByLabel("New tab", { exact: true }).click();
+		await p.getByRole("menuitem", { name: "Scheduled tasks" }).click();
+		const form = panel.locator(".qp-schedules form");
+		await form.waitFor();
+		assert.equal(
+			await form.getByLabel("Name", { exact: true }).inputValue(),
+			"Planning review",
+		);
+		await first.fill("");
+		await click("Approve schedule", form);
+		await form.locator('input[type="datetime-local"]:focus').waitFor();
+		await first.fill("2020-01-01T09:00");
+		await form.getByRole("button", { name: "Approve and run now" }).waitFor();
+		await click("Cancel", form);
+		await click("Keep editing");
+		await click("Cancel", form);
+		await click("Discard changes");
+		await form.waitFor({ state: "hidden" });
 		assert.deepEqual(errors, []);
 		console.log("PASS schedule draft and close without dispatch");
 	});

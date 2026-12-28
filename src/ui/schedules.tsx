@@ -1,3 +1,5 @@
+import { readDraft, writeDraft } from "./drafts.ts";
+import { useDiscard } from "./components/discard.tsx";
 import { Button, Input, TextArea } from "@earendil-works/elanor-react";
 import { ErrorLine, useAction, useMe } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useState } from "react";
@@ -14,16 +16,27 @@ function local(n: number) {
 	return new Date(n - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 export function Schedules({
+	draftKey,
 	held,
 	model,
 	open,
-}: Panel & { model: Timer["plan"]["model"]; open: (id: string) => void }) {
+}: Panel & {
+	draftKey: string;
+	model: Timer["plan"]["model"];
+	open: (id: string) => void;
+}) {
 	const write = held.can.write,
 		act = useAction(held),
 		me = useMe();
 	const { timers, config, links } = held.data;
-	const [draft, set] = useState<Timer["plan"]>(),
-		[id, edit] = useState(""),
+	const discard = useDiscard();
+	const [saved] = useState(() =>
+		readDraft<{ plan: Timer["plan"]; id: string } | null>(draftKey, null),
+	);
+	const [draft, set] = useState(saved?.plan),
+		[id, edit] = useState(saved?.id ?? ""),
+		[validate, check] = useState(false),
+		[now, tick] = useState(Date.now),
 		[remove, confirm] = useState("");
 	const [zone, reportZone] = useState("");
 	const read = held.can.read;
@@ -36,6 +49,33 @@ export function Schedules({
 		draft?.next && draft.interval === "Weekdays" && zone === localZone
 			? upcoming(draft.next, draft.interval, draft.next - 1)
 			: (draft?.next ?? 0);
+	const [modified, mark] = useState(!!saved);
+	const dirty =
+		!!draft &&
+		(modified ||
+			!!id ||
+			!!draft.name ||
+			!!draft.prompt ||
+			draft.interval !== "Once");
+	useEffect(() => {
+		writeDraft(draftKey, dirty ? { plan: draft, id } : undefined);
+		if (!draft) {
+			check(false);
+			mark(false);
+		}
+	}, [draft, id, draftKey, dirty]);
+	useEffect(() => {
+		let timer: ReturnType<typeof setTimeout>;
+		function refresh() {
+			const time = Date.now();
+			tick(time);
+			if (firstRun > time)
+				timer = setTimeout(refresh, Math.min(2147483647, firstRun - time + 10));
+		}
+		refresh();
+		return () => clearTimeout(timer);
+	}, [firstRun]);
+	const due = firstRun > 0 && firstRun <= now;
 	const suggestion = useControl({ held })?.draft;
 	const ready = links.some((l) => l.id === "coordinator");
 	return (
@@ -130,8 +170,26 @@ export function Schedules({
 			)}
 			{draft && write && (
 				<form
+					noValidate
 					onSubmit={(e) => {
 						e.preventDefault();
+						if (act.pending || !draft.model) return;
+						check(true);
+						const missing = !draft.name.trim()
+							? "input"
+							: !draft.prompt.trim()
+								? "textarea"
+								: !draft.next
+									? 'input[type="datetime-local"]'
+									: null;
+						if (missing) {
+							e.currentTarget.querySelector<HTMLElement>(missing)?.focus();
+							return;
+						}
+						if (firstRun <= Date.now() && !due) {
+							tick(Date.now());
+							return;
+						}
 						act.run(async (ctx) => {
 							const status = await write.background({ command: "Attach" }, ctx);
 							if (!status.enabled)
@@ -147,21 +205,35 @@ export function Schedules({
 								},
 								ctx,
 							);
+							writeDraft(draftKey);
+							set(undefined);
 							if (suggestion && suggestion.prompt === draft.prompt)
 								await write.coordinate({ op: "Clear", id: "schedule" }, ctx);
-							set(undefined);
 						});
 					}}
 				>
-					<h3>{id ? "Edit schedule" : "New schedule"}</h3>
+					<h3>
+						{id ? "Edit schedule" : "New schedule"}
+						{dirty && <span className="qp-unsaved">Unsaved</span>}
+					</h3>
+					{discard.prompt}
 					<label>
 						Name
 						<Input
 							required
 							maxLength={100}
 							value={draft.name}
+							aria-invalid={validate && !draft.name.trim()}
+							aria-describedby={
+								validate && !draft.name.trim() ? "qp-schedule-name" : undefined
+							}
 							onChange={(e) => set({ ...draft, name: e.target.value })}
 						/>
+						{validate && !draft.name.trim() && (
+							<small role="alert" id="qp-schedule-name">
+								Enter a schedule name.
+							</small>
+						)}
 					</label>
 					<label>
 						Task instructions
@@ -170,20 +242,39 @@ export function Schedules({
 							required
 							maxLength={4000}
 							value={draft.prompt}
+							aria-invalid={validate && !draft.prompt.trim()}
+							aria-describedby={
+								validate && !draft.prompt.trim() ? "qp-prompt" : undefined
+							}
 							onChange={(e) => set({ ...draft, prompt: e.target.value })}
 						/>
+						{validate && !draft.prompt.trim() && (
+							<small role="alert" id="qp-prompt">
+								Enter task instructions.
+							</small>
+						)}
 					</label>
 					<div className="qp-timing">
 						<label>
 							First run
 							<input
 								type="datetime-local"
+								aria-invalid={validate && !draft.next}
+								aria-describedby={
+									validate && !draft.next ? "qp-next" : undefined
+								}
 								required
 								value={draft.next ? local(draft.next) : ""}
-								onChange={(e) =>
-									set({ ...draft, next: Date.parse(e.target.value) || 0 })
-								}
+								onChange={(e) => {
+									mark(true);
+									set({ ...draft, next: Date.parse(e.target.value) || 0 });
+								}}
 							/>
+							{validate && !draft.next && (
+								<small role="alert" id="qp-next">
+									Choose a valid date and time.
+								</small>
+							)}
 						</label>
 						<Choice
 							caption="Repeat"
@@ -199,13 +290,13 @@ export function Schedules({
 						/>
 					</div>
 					{firstRun > 0 && (
-						<small>
-							{firstRun <= Date.now()
-								? "Due immediately"
+						<small role={due ? "alert" : undefined}>
+							{due
+								? "This time has passed. Approving will start a worker immediately."
 								: firstRun !== draft.next
 									? "Weekend start moved to Monday, "
 									: "First run: "}
-							{firstRun > Date.now() && date(firstRun)}
+							{!due && date(firstRun)}
 							{zone && zone !== localZone && (
 								<>
 									{" "}
@@ -230,21 +321,16 @@ export function Schedules({
 							hierarchy="primary"
 							density="compact"
 							type="submit"
-							disabled={
-								act.pending ||
-								!draft.model ||
-								!draft.name.trim() ||
-								!draft.prompt.trim() ||
-								!draft.next
-							}
+							disabled={act.pending || !draft.model}
 						>
-							Approve schedule
+							{due ? "Approve and run now" : "Approve schedule"}
 						</Button>{" "}
 						<Button
 							hierarchy="secondary"
 							density="compact"
 							type="button"
-							onClick={() => set(undefined)}
+							disabled={act.pending}
+							onClick={() => discard.dismiss(dirty, () => set(undefined))}
 						>
 							Cancel
 						</Button>
@@ -325,6 +411,7 @@ export function Schedules({
 										hierarchy="secondary"
 										density="compact"
 										type="button"
+										disabled={!!draft}
 										onClick={() => {
 											edit(t.id);
 											set({

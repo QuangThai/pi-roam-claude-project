@@ -80,3 +80,21 @@ try {
 ```
 
 Stop the secondary lab with `node scripts/e2e/lab.mjs stop`. Keep screenshots, browser state and reports local. Record live provider results separately from scripted responses.
+
+## Project list benchmark
+
+Use a stopped disposable lab on port 8918 with the sample provider and several existing sample boards. Pass an extracted release directory to the fixture builder. It copies the package to a temporary directory and repeats existing summaries with unique card keys and alternating search labels. These timings cover reload to first card, filtering and clearing across 100, 300 and 500 simulated cards. They do not measure 500 independent server subscriptions. Run on an idle machine and compare multiple passes.
+
+~~~powershell
+$env:PROJECT_FRESH = "1"
+$fixture = node scripts/e2e/benchmark.mjs fixture $package
+if ($LASTEXITCODE) { throw "Cannot prepare fixture" }
+try {
+  node scripts/e2e/lab.mjs project $fixture
+  node scripts/e2e/lab.mjs start
+  node scripts/e2e/benchmark.mjs
+} finally {
+  node scripts/e2e/lab.mjs stop
+  node scripts/e2e/lab.mjs project $package
+}
+~~~

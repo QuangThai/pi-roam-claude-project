@@ -1,3 +1,4 @@
+import { readDraft, writeDraft } from "./drafts.ts";
 import { useDiscard } from "./components/discard.tsx";
 import { useTabStrip } from "./threads/tab-strip.ts";
 import { groups, dateOf, dateLabel, threadList } from "./threads/list.ts";
@@ -74,6 +75,19 @@ import { UsageReport } from "./usage.tsx";
 import { ProjectPreferences } from "./project-preferences.tsx";
 
 export function ProjectBoard(props: Props) {
+	const person = useMe();
+	return (
+		<ScopedBoard
+			key={JSON.stringify([
+				props.workspace,
+				props.thing,
+				person?.kind === "person" ? person.person : "",
+			])}
+			{...props}
+		/>
+	);
+}
+function ScopedBoard(props: Props) {
 	const { held, workspace, thing } = props;
 	const { config, runs } = held.data;
 	const {
@@ -99,7 +113,7 @@ export function ProjectBoard(props: Props) {
 			: null;
 	const [route, routeTo] = useState({ id: "", message: "", request: "" });
 	const positions = useRef(new Map<SessionId, number>());
-	const [draft, edit] = useState("");
+
 	const [query, search] = useState("");
 	const [filter, select] = useState("");
 	const [initial] = useState(() => {
@@ -172,6 +186,16 @@ export function ProjectBoard(props: Props) {
 			? catalog.rows.find((r) => r.thing === thing)?.name
 			: "";
 	const me = useMe();
+	const scope =
+		me?.kind === "person" ? JSON.stringify([workspace, thing, me.person]) : "";
+	const draftKey = (field: string) =>
+		scope ? `qp.draft.${field}${scope}` : "";
+	const [draft, edit] = useState(() =>
+		readDraft<string>(draftKey("thread"), ""),
+	);
+	useEffect(() => {
+		writeDraft(draftKey("thread"), draft);
+	}, [draft, scope]);
 	const storeKey = `qp.view.${thing}.${me?.kind === "person" ? me.person : ""}`;
 	const [groupBy, group] = useState("Status"),
 		[sortBy, sort] = useState("Date created"),
@@ -212,6 +236,7 @@ export function ProjectBoard(props: Props) {
 		return () => resize.disconnect();
 	}, [section, settingsOpen]);
 	function closeSettings() {
+		writeDraft(draftKey("settings"));
 		if (!returnTo.current?.getClientRects().length) {
 			const buttons = overview.current
 				?.closest(".qp-columns")
@@ -302,6 +327,30 @@ export function ProjectBoard(props: Props) {
 		automation: control?.prefs ?? standard,
 	});
 	const [ruleDraft, changeRules] = useState(rules);
+	function restoreSettings() {
+		const saved = readDraft<Pick<
+			typeof config,
+			"guide" | "goal" | "notes" | "revision"
+		> | null>(draftKey("settings"), null);
+		if (!saved || saved.revision !== config.revision || !write) return config;
+		return {
+			...config,
+			guide: saved.guide,
+			notes: saved.notes,
+			goal: saved.goal,
+		};
+	}
+	useEffect(() => {
+		if (!settingsOpen) return;
+		const { guide, goal, notes, revision } = prefs;
+		const base = settingsBase.current.prefs;
+		writeDraft(
+			draftKey("settings"),
+			guide !== base.guide || goal !== base.goal || notes !== base.notes
+				? { guide, goal, notes, revision }
+				: undefined,
+		);
+	}, [settingsOpen, prefs, scope]);
 	function settingsDirty() {
 		const changed = (a: unknown, b: unknown) =>
 			a !== b && JSON.stringify(a) !== JSON.stringify(b);
@@ -412,7 +461,7 @@ export function ProjectBoard(props: Props) {
 				prefs: config,
 				automation: control?.prefs ?? standard,
 			};
-			update(config);
+			update(restoreSettings());
 			adjust(control?.prefs ?? standard);
 			changeRules(rules);
 			sectionTo(target === "Notifications" ? target : "General");
@@ -453,7 +502,7 @@ export function ProjectBoard(props: Props) {
 				prefs: config,
 				automation: control?.prefs ?? standard,
 			};
-			update(config);
+			update(restoreSettings());
 			adjust(control?.prefs ?? standard);
 			changeRules(rules);
 			confirm(false);
@@ -1550,13 +1599,22 @@ export function ProjectBoard(props: Props) {
 							</ToolButton>
 						</div>
 						<Tabs.Panel className="qp-tab-panel" value={overviewTab}>
-							{memoryOpened && <Memory held={held} hidden={tab !== "Memory"} />}
+							{memoryOpened && (
+								<Memory
+									key={scope}
+									draftKey={draftKey("memory")}
+									held={held}
+									hidden={tab !== "Memory"}
+								/>
+							)}
 							{scheduleOpen && (
 								<div
 									className="qp-schedule-pane"
 									hidden={tab !== "Scheduled tasks"}
 								>
 									<Schedules
+										key={scope}
+										draftKey={draftKey("schedule")}
 										held={held}
 										model={config.worker ?? defaultModel}
 										open={(id) => {
@@ -2130,7 +2188,12 @@ export function ProjectBoard(props: Props) {
 								>
 									<header>
 										{discard.prompt}
-										<strong>Project settings</strong>
+										<strong>
+											Project settings
+											{settingsDirty() && (
+												<small className="qp-unsaved">Unsaved</small>
+											)}
+										</strong>
 										<ToolButton
 											hierarchy="tertiary"
 											density="compact"

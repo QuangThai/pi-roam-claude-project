@@ -97,7 +97,7 @@ import {
 	VisibilityOffIcon,
 	WarningIcon,
 } from "@earendil-works/pi-roam/v1/web";
-import { useRef, useState } from "react";
+import { useRef, useState, useLayoutEffect } from "react";
 
 // Append only. Stored project icons refer to positions in this list.
 const paths = {
@@ -394,6 +394,33 @@ export function IconPicker({
 		[query, search] = useState("");
 	const [shape, tint] = decode(value);
 	const trigger = useRef<HTMLButtonElement>(null);
+	useLayoutEffect(() => {
+		if (!visible) return;
+		const anchor = trigger.current;
+		const popup = anchor?.parentElement?.querySelector("section");
+		const dialog = anchor?.closest('[role="dialog"],dialog');
+		if (!popup || !dialog || !anchor) return;
+		function place() {
+			if (!popup || !dialog || !anchor) return;
+			const box = dialog.getBoundingClientRect();
+			const top = Math.max(0, box.top) + 10,
+				bottom = Math.min(innerHeight, box.bottom) - 10;
+			popup.style.maxHeight = `${Math.max(100, bottom - top)}px`;
+			popup.style.translate = "none";
+			const rect = popup.getBoundingClientRect();
+			const y = Math.max(top, Math.min(rect.top, bottom - rect.height));
+			const x = Math.max(
+				box.left + 6,
+				Math.min(rect.left, box.right - 6 - rect.width),
+			);
+			popup.style.translate = `${x - rect.left}px ${y - rect.top}px`;
+		}
+		place();
+		const observer = new ResizeObserver(place);
+		observer.observe(dialog);
+		observer.observe(popup);
+		return () => observer.disconnect();
+	}, [visible]);
 	function close() {
 		show(false);
 		search("");

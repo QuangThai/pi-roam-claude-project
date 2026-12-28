@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.17.6]
+
+- Recover text drafts within the same browser tab and guard schedule edits.
+- Align schedule fields, flag immediate runs and improve validation, compact dialogs and project loading feedback.
+
 ## [0.17.5]
 
 - Keep unsaved Memory notes while switching project tabs. Confirm before discarding project setup and settings changes.
