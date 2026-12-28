@@ -1,5 +1,7 @@
 # Project guide
 
+In Coding, select **Projects** to open the full library or use **+** beside it to open the picker. The chevron beside **Projects** hides project rows in the sidebar and leaves sessions and other items visible. In the library and picker, use the headings to collapse Pinned, Projects or Archived. Search temporarily shows matches in collapsed groups. Preferences are local to the browser, workspace and signed-in user.
+
 [Quick start](../README.md) · [Installation](INSTALLATION.md) · [Testing](TESTING.md)
 
 ## Start a project

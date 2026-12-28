@@ -554,9 +554,146 @@ async function pendingInput(instructions = "Cedar pending input") {
 		console.log("PASS scheduled worker waits for a reply before completing");
 	});
 }
+async function groups() {
+	assert.ok(["8917", "8918"].includes(port));
+	await run(async (p, shot) => {
+		const errors = [];
+		p.on("pageerror", (error) => errors.push(error.message));
+		await p.emulateMedia({ colorScheme: "dark" });
+		const rail = p.locator(".qt-rail").first();
+		const toggle = rail.locator(".qp-rail-toggle");
+		const projects = p.locator("[data-coding-places] .qp-rail-icon");
+		const openRail = async () => {
+			if (!(await rail.isVisible()))
+				await p
+					.getByRole("button", { name: "Projects and sessions" })
+					.first()
+					.click();
+			await toggle.waitFor();
+		};
+		for (const width of [1280, 390]) {
+			await p.setViewportSize({ width, height: 800 });
+			await openRail();
+			await projects.first().waitFor();
+			const otherRows = p
+				.locator("[data-coding-places] [data-coding-item]:visible")
+				.filter({ hasNot: p.locator(".qp-rail-icon") });
+			const others = await otherRows.count();
+			await toggle.press("Enter");
+			await projects.first().waitFor({ state: "hidden" });
+			assert.equal(await projects.filter({ visible: true }).count(), 0);
+			assert.equal(await otherRows.count(), others);
+			assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+			await shot(`live/groups-rail-${width}`, width, 800);
+			await p.reload();
+			await p
+				.locator(".qt-rail:visible, [data-coding-rail-open]:visible")
+				.first()
+				.waitFor();
+			await openRail();
+			await rail.locator('[aria-label="Expand projects"]').waitFor();
+			await toggle.press("Space");
+			await projects.first().waitFor();
+		}
+		await rail.getByRole("button", { name: "New Coordinator project" }).click();
+		const picker = p.locator(".qp-sheet[data-new=false]");
+		const firstCard = picker.locator(".qp-grid > div").first();
+		await firstCard.waitFor();
+		const sample = await firstCard
+			.locator(":scope > button")
+			.getAttribute("aria-label");
+		for (const width of [1440, 390, 320]) {
+			await p.setViewportSize({ width, height: 800 });
+			for (const filtering of [false, true]) {
+				if (filtering) {
+					await picker
+						.getByRole("button", { name: "Search projects", exact: true })
+						.click();
+					await picker
+						.getByLabel("Search projects", { exact: true })
+						.fill(sample);
+				}
+				await firstCard.locator(":scope > button").hover();
+				const spacing = await picker.evaluate((el) => {
+					const top = el
+						.querySelector(".qp-library-top")
+						.getBoundingClientRect();
+					const list = el
+						.querySelector(".qp-project-group")
+						.getBoundingClientRect();
+					return [list.top - top.bottom, el.scrollWidth - el.clientWidth];
+				});
+				assert.ok(
+					spacing[0] >= 15 && spacing[1] <= 1,
+					JSON.stringify({ width, filtering, spacing }),
+				);
+				if (filtering) {
+					const input = picker.getByLabel("Search projects", { exact: true });
+					await input.press("Escape");
+					await input.press("Escape");
+					await picker
+						.getByRole("button", { name: "Search projects", exact: true })
+						.waitFor();
+				}
+			}
+		}
+		await picker.locator(".qp-dismiss").click();
+		await openRail();
+		await rail.locator("button").first().click();
+		const list = p.locator(".qp-page");
+		const group = list
+			.locator(".qp-project-group")
+			.filter({ has: p.getByRole("heading", { name: /^Projects / }) });
+		const heading = group.locator("h3 button");
+		const card = group.locator(".qp-grid > div").first();
+		const name = await card
+			.locator(":scope > button")
+			.getAttribute("aria-label");
+		assert.ok(name);
+		for (const width of [390, 320, 1280]) {
+			await p.setViewportSize({ width, height: 800 });
+			await card.locator(":scope > button").hover();
+			const menu = card.locator(".qp-card-menu button");
+			const rect = await menu.boundingBox();
+			await menu.hover();
+			const icon = await menu.locator("svg").boundingBox();
+			assert.deepEqual(await menu.boundingBox(), rect);
+			assert.ok(
+				Math.abs(rect.x + rect.width / 2 - icon.x - icon.width / 2) < 1,
+			);
+			assert.ok(
+				Math.abs(rect.y + rect.height / 2 - icon.y - icon.height / 2) < 1,
+			);
+			assert.equal(
+				await list.evaluate((el) => el.scrollWidth - el.clientWidth),
+				0,
+			);
+		}
+		await heading.press("Enter");
+		await group.locator(".qp-grid").waitFor({ state: "detached" });
+		await shot("live/groups-closed", 1280, 800);
+		await p.reload();
+		await group.locator('button[aria-expanded="false"]').waitFor();
+		await list
+			.getByRole("button", { name: "Search projects", exact: true })
+			.click();
+		const search = list.getByLabel("Search projects", { exact: true });
+		await search.fill(name);
+		await list.getByRole("button", { name, exact: true }).first().waitFor();
+		await search.press("Escape");
+		await group.locator('button[aria-expanded="false"]').waitFor();
+		await heading.press("Space");
+		await card.waitFor();
+		assert.deepEqual(errors, []);
+		console.log(
+			"PASS project groups, search, persisted sidebar collapse and centered card menus",
+		);
+	});
+}
 if (import.meta.main)
 	await suite(
 		{
+			groups,
 			pendingInput,
 			longPendingInput: () => pendingInput("Cedar long pending input"),
 			schedule,

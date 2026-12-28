@@ -5,6 +5,7 @@ import {
 	AddIcon,
 	ArchiveIcon,
 	CheckIcon,
+	ChevronRightIcon,
 	FolderIcon,
 	homePath,
 	InboxIcon,
@@ -34,6 +35,7 @@ import {
 	readFlag,
 	storeProject,
 	useRailRefresh,
+	useProjectFolds,
 	requestProject,
 	browse,
 } from "./library/navigation.ts";
@@ -73,10 +75,11 @@ function RailProject({ row }: { row: RailRow }) {
 			});
 		else permissions.delete(row);
 	}, [row, scope, board, links]);
-	if (board.kind !== "ready") return <FolderIcon />;
 	return (
 		<span className="qp-rail-icon">
-			{board.held.data.archived ? (
+			{board.kind !== "ready" ? (
+				<FolderIcon />
+			) : board.held.data.archived ? (
 				<span className="qp-symbol" title="Archived project">
 					<ArchiveIcon />
 				</span>
@@ -192,6 +195,8 @@ export function CoordinatorRail() {
 		me?.kind === "person" ? me.person : "",
 	);
 	useRailRefresh(scope);
+	const fold = useProjectFolds(scope);
+	const { collapsed, toggle } = fold("sidebar");
 	const pinCount =
 		listed.kind === "ready"
 			? listed.rows.filter(
@@ -202,7 +207,7 @@ export function CoordinatorRail() {
 			: 0;
 
 	return (
-		<div className="qt-rail">
+		<div className="qt-rail" data-collapsed={collapsed}>
 			<Button
 				hierarchy="tertiary"
 				density="compact"
@@ -225,6 +230,18 @@ export function CoordinatorRail() {
 					<span>{pinCount}</span>
 				</Button>
 			)}
+			<IconButton
+				hierarchy="tertiary"
+				density="compact"
+				type="button"
+				className="qp-rail-toggle"
+				aria-label={collapsed ? "Expand projects" : "Collapse projects"}
+				title={collapsed ? "Expand projects" : "Collapse projects"}
+				aria-expanded={!collapsed}
+				onClick={toggle}
+			>
+				<ChevronRightIcon />
+			</IconButton>
 			<IconButton
 				hierarchy="tertiary"
 				density="compact"

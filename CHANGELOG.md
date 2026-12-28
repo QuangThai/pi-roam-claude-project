@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.3]
+
+- Center project menus and highlight the entire card on hover in both project views.
+- Separate the project toolbar from the list, including narrow screens and search results.
+- Collapse project groups and sidebar project rows independently. Searching reveals folded matches without changing saved preferences.
+- Clear the search query before closing search or dismissing the project picker with Escape.
+
 ## [0.17.2]
 
 - Include saved project instructions when creating a coordinator and sync subsequent edits and removal to its private session.

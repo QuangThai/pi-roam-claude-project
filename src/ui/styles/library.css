@@ -255,8 +255,50 @@
 .qp-page .qp-grid > div {
 	border: 1px solid var(--qp-edge);
 }
-.qp-page .qp-grid > div:hover {
+.qp-library .qp-grid > div:is(:hover, :focus-within) {
 	background: var(--qp-field);
+}
+.qp-library .qp-grid > div > button[data-hierarchy]:first-child {
+	background: transparent;
+}
+.qp-library .qp-project-group > h3 {
+	margin: 0 0 8px;
+}
+.qp-library .qp-project-group + .qp-project-group {
+	margin-top: 16px;
+}
+.qp-library .qp-project-group > h3 button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 6px;
+	margin: 0 0 0 -6px;
+	min-height: 32px;
+	font: inherit;
+	color: var(--qp-muted);
+	cursor: pointer;
+}
+.qp-project-group > h3 button span {
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+.qp-library .qp-project-group > h3 button:is(:hover, :focus-visible) {
+	color: var(--qp-ink);
+}
+.qp-project-group > h3 button svg,
+.qt-rail .qp-rail-toggle svg {
+	width: 16px;
+	height: 16px;
+}
+.qp-project-group > h3 button[aria-expanded="true"] svg,
+.qt-rail .qp-rail-toggle[aria-expanded="true"] svg {
+	transform: rotate(90deg);
+}
+/* Only collapse Project rows in the native places tree, never search results. */
+[data-coding-rail]:has(.qt-rail[data-collapsed="true"])
+	[data-coding-places]
+	[data-coding-item]:has(> div > span > .qp-rail-icon) {
+	display: none;
 }
 .qp-file-total {
 	display: flex;

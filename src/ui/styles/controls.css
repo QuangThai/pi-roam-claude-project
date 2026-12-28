@@ -641,7 +641,7 @@
 	align-self: center;
 	pointer-events: auto;
 }
-.qt-rail > button[data-icon-button]:last-child {
+.qt-rail > button[data-icon-button] {
 	margin: 0;
 	padding: 0;
 	flex: none;
@@ -735,11 +735,6 @@
 	flex: 1;
 	white-space: normal;
 }
-.qp-page .qp-library-top {
-	gap: 8px;
-	margin-bottom: 20px;
-}
-
 .qt-rail > button[data-icon-button] svg,
 .qt-project .qp-dismiss[data-icon-button] svg,
 .qp-library .qp-card-menu button[data-icon-button] svg {
@@ -751,6 +746,13 @@
 .qp-library .qp-card-menu button[data-icon-button] {
 	padding: 0;
 	color: var(--semantic-color-text-primary);
+}
+.qp-library .qp-card-menu button[data-icon-button] {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	margin: 0;
 }
 .qt-rail > button[data-density]:focus-visible,
 .qp-library button[data-density]:focus-visible {

@@ -14,9 +14,9 @@ For source checkout verification in a new local lab, these PowerShell commands t
 
 ```powershell
 $env:PROJECT_FRESH = "1"
-New-Item -ItemType Directory -Force .review/final172
-tar -xf dist/pi-roam-project-0.17.2.tgz -C .review/final172
-node scripts/e2e/lab.mjs project .review/final172/package
+New-Item -ItemType Directory -Force .review/final173
+tar -xf dist/pi-roam-project-0.17.3.tgz -C .review/final173
+node scripts/e2e/lab.mjs project .review/final173/package
 node scripts/e2e/lab.mjs start
 ```
 

@@ -63,6 +63,7 @@ import {
 	readFlag,
 	storeProject,
 	useRailRefresh,
+	useProjectFolds,
 	requestProject,
 	openLibrary,
 } from "./navigation.ts";
@@ -303,6 +304,7 @@ function LibraryPage({
 		me?.kind === "person" ? me.person : "",
 	);
 	useRailRefresh(saved);
+	const fold = useProjectFolds(saved);
 	const stored = (key: string) => readFlag(saved + key);
 	function remember(key: string, value: string) {
 		try {
@@ -481,6 +483,7 @@ function LibraryPage({
 							onKeyDown={(e) => {
 								if (e.key === "Escape") {
 									e.preventDefault();
+									e.stopPropagation();
 									if (query) search("");
 									else {
 										showSearch(false);
@@ -595,6 +598,9 @@ function LibraryPage({
 			)}
 			{["Pinned", "Projects", "Archived"].map((label) => {
 				const pin = label === "Pinned";
+				const groupFold = fold(label);
+				const collapsible = !needle && !(onlyPinned && pin);
+				const collapsed = collapsible && groupFold.collapsed;
 				const group = rows.filter((r) =>
 					r.archived
 						? label === "Archived"
@@ -616,157 +622,171 @@ function LibraryPage({
 
 				return (
 					group.length > 0 && (
-						<section key={label}>
-							{label !== "Projects" &&
-								(!onlyPinned || label === "Archived") && <h3>{label}</h3>}
-							<div className="qp-grid">
-								{group.map((r) => (
-									<div key={r.thing} data-unread={r.unread}>
-										<Button
-											hierarchy="tertiary"
-											density="compact"
-											type="button"
-											aria-label={r.name}
-											onClick={() => open(r.thing)}
-											aria-description={[
-												r.archived ? "Archived" : "",
-												r.isPinned ? "Pinned" : "",
-												r.unread ? "Unread" : "",
-												r.dateText,
-											]
-												.filter(Boolean)
-												.join(", ")}
-										>
-											{r.archived ? (
-												<span className="qp-symbol">
-													<ArchiveIcon />
-												</span>
-											) : (
-												<ProjectIcon index={r.icon} />
-											)}
-											<span className="qp-card-title">
-												{r.name}
-												<small
-													title={
-														sort === "Created"
-															? "Project created"
-															: "Latest visible session activity or thread creation"
-													}
-												>
-													{r.archived ? "Archived · " : ""}
-													{r.dateText}
-												</small>
-											</span>
-										</Button>
-										<LibraryMenu
-											card
-											label={`Project options for ${r.name}`}
-											icon={<MoreHorizIcon />}
-										>
-											<Menu.Item
-												onClick={() => {
-													remember(
-														`.pin.${r.thing}`,
-														pinned(r.thing) ? "0" : "1",
-													);
-
-													refresh((v) => v + 1);
-												}}
+						<section key={label} className="qp-project-group">
+							{collapsible ? (
+								<h3>
+									<button
+										type="button"
+										aria-expanded={!collapsed}
+										onClick={groupFold.toggle}
+									>
+										<ChevronRightIcon />
+										{label} <span>{group.length}</span>
+									</button>
+								</h3>
+							) : label !== "Projects" && (!onlyPinned || !pin) ? (
+								<h3>{label}</h3>
+							) : null}
+							{!collapsed && (
+								<div className="qp-grid">
+									{group.map((r) => (
+										<div key={r.thing} data-unread={r.unread}>
+											<Button
+												hierarchy="tertiary"
+												density="compact"
+												type="button"
+												aria-label={r.name}
+												onClick={() => open(r.thing)}
+												aria-description={[
+													r.archived ? "Archived" : "",
+													r.isPinned ? "Pinned" : "",
+													r.unread ? "Unread" : "",
+													r.dateText,
+												]
+													.filter(Boolean)
+													.join(", ")}
 											>
-												{r.isPinned ? "Unpin" : "Pin"}
-											</Menu.Item>
-											{pin &&
-												!query.trim() &&
-												group.length > 1 &&
-												sort === "Recent" && (
-													<>
-														<Menu.Item
-															disabled={group[0] === r}
-															onClick={() => move(r.thing, -1)}
-														>
-															Move earlier
-														</Menu.Item>
-														<Menu.Item
-															disabled={group.at(-1) === r}
-															onClick={() => move(r.thing, 1)}
-														>
-															Move later
-														</Menu.Item>
-													</>
+												{r.archived ? (
+													<span className="qp-symbol">
+														<ArchiveIcon />
+													</span>
+												) : (
+													<ProjectIcon index={r.icon} />
 												)}
-											<Menu.Item
-												onClick={() => {
-													remember(
-														`.unread.${r.thing}`,
-														stored(`.unread.${r.thing}`) === "1" ? "0" : "1",
-													);
-												}}
+												<span className="qp-card-title">
+													{r.name}
+													<small
+														title={
+															sort === "Created"
+																? "Project created"
+																: "Latest visible session activity or thread creation"
+														}
+													>
+														{r.archived ? "Archived · " : ""}
+														{r.dateText}
+													</small>
+												</span>
+											</Button>
+											<LibraryMenu
+												card
+												label={`Project options for ${r.name}`}
+												icon={<MoreHorizIcon />}
 											>
-												{r.unread ? "Mark as read" : "Mark as unread"}
-											</Menu.Item>
-											<Menu.Item
-												onClick={() => {
-													const url = links.href(
-														{
-															kind: "thing",
-															workspace: PI_WORKSPACE,
-															thing: r.thing,
-														},
-														{ kind: "app", app: CodingApp },
-													);
-													window.open(url, "_blank", "noopener,noreferrer");
-												}}
-											>
-												Open in new window
-											</Menu.Item>
-											<Menu.Item
-												onClick={async () => {
-													try {
-														await navigator.clipboard.writeText(
-															new URL(
-																links.href(
-																	{
-																		kind: "thing",
-																		workspace: PI_WORKSPACE,
-																		thing: r.thing,
-																	},
-																	{ kind: "app", app: CodingApp },
-																),
-																location.href,
-															).href,
+												<Menu.Item
+													onClick={() => {
+														remember(
+															`.pin.${r.thing}`,
+															pinned(r.thing) ? "0" : "1",
 														);
-														notify("Link copied");
-													} catch {
-														notify("Copy unavailable");
-													}
-												}}
-											>
-												Copy link
-											</Menu.Item>
-											{r.archived ? (
-												<Menu.Item onClick={() => open(r.thing)}>
-													View archived project
+
+														refresh((v) => v + 1);
+													}}
+												>
+													{r.isPinned ? "Unpin" : "Pin"}
 												</Menu.Item>
-											) : (
-												["Settings", "Notifications", "Archive"]
-													.filter((item) => item !== "Archive" || r.editable)
-													.map((item) => (
-														<Menu.Item
-															key={item}
-															onClick={() => {
-																browseState(false);
-																if (!requestProject(r.thing, item))
-																	open(r.thing);
-															}}
-														>
-															{item}
-														</Menu.Item>
-													))
-											)}
-										</LibraryMenu>
-									</div>
-								))}
-							</div>
+												{pin &&
+													!query.trim() &&
+													group.length > 1 &&
+													sort === "Recent" && (
+														<>
+															<Menu.Item
+																disabled={group[0] === r}
+																onClick={() => move(r.thing, -1)}
+															>
+																Move earlier
+															</Menu.Item>
+															<Menu.Item
+																disabled={group.at(-1) === r}
+																onClick={() => move(r.thing, 1)}
+															>
+																Move later
+															</Menu.Item>
+														</>
+													)}
+												<Menu.Item
+													onClick={() => {
+														remember(
+															`.unread.${r.thing}`,
+															stored(`.unread.${r.thing}`) === "1" ? "0" : "1",
+														);
+													}}
+												>
+													{r.unread ? "Mark as read" : "Mark as unread"}
+												</Menu.Item>
+												<Menu.Item
+													onClick={() => {
+														const url = links.href(
+															{
+																kind: "thing",
+																workspace: PI_WORKSPACE,
+																thing: r.thing,
+															},
+															{ kind: "app", app: CodingApp },
+														);
+														window.open(url, "_blank", "noopener,noreferrer");
+													}}
+												>
+													Open in new window
+												</Menu.Item>
+												<Menu.Item
+													onClick={async () => {
+														try {
+															await navigator.clipboard.writeText(
+																new URL(
+																	links.href(
+																		{
+																			kind: "thing",
+																			workspace: PI_WORKSPACE,
+																			thing: r.thing,
+																		},
+																		{ kind: "app", app: CodingApp },
+																	),
+																	location.href,
+																).href,
+															);
+															notify("Link copied");
+														} catch {
+															notify("Copy unavailable");
+														}
+													}}
+												>
+													Copy link
+												</Menu.Item>
+												{r.archived ? (
+													<Menu.Item onClick={() => open(r.thing)}>
+														View archived project
+													</Menu.Item>
+												) : (
+													["Settings", "Notifications", "Archive"]
+														.filter((item) => item !== "Archive" || r.editable)
+														.map((item) => (
+															<Menu.Item
+																key={item}
+																onClick={() => {
+																	browseState(false);
+																	if (!requestProject(r.thing, item))
+																		open(r.thing);
+																}}
+															>
+																{item}
+															</Menu.Item>
+														))
+												)}
+											</LibraryMenu>
+										</div>
+									))}
+								</div>
+							)}
 						</section>
 					)
 				);
@@ -812,8 +832,13 @@ function LibraryPage({
 						resetCreation();
 					} else if (searching) {
 						details.cancel();
-						search("");
-						showSearch(false);
+						if (query) {
+							search("");
+							searchRef.current?.focus();
+						} else {
+							showSearch(false);
+							requestAnimationFrame(() => searchButton.current?.focus());
+						}
 					} else browseState(false);
 				}}
 			>

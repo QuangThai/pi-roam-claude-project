@@ -19,6 +19,26 @@ export function storeProject(key: string, value: string) {
 	localStorage.setItem(key, value);
 	window.dispatchEvent(new CustomEvent(railChanged, { detail: key }));
 }
+// A blocked storage write should not disable the disclosure for this view.
+export function useProjectFolds(scope: string) {
+	const [local, setLocal] = useState<Record<string, boolean>>({});
+	return (name: string) => {
+		const key = `${scope}.collapsed.${name}`;
+		const collapsed = local[key] ?? readFlag(key) === "1";
+		return {
+			collapsed,
+			toggle() {
+				if (!(key in local)) {
+					try {
+						storeProject(key, collapsed ? "0" : "1");
+						return;
+					} catch {}
+				}
+				setLocal((old) => ({ ...old, [key]: !collapsed }));
+			},
+		};
+	};
+}
 export function useRailRefresh(scope: string) {
 	const [, update] = useState(0);
 	useEffect(() => {
